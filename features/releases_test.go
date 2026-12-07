@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/cucumber/godog"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // versions is a step's list of versions, "v1.0.0", "v1.1.0" and

@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 	"pgregory.net/rapid"
 
 	"github.com/donvargax/itos-template/internal/caseform"
