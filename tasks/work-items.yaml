@@ -1762,8 +1762,8 @@ items:
   - id: slice-23
     title: update merges everything but the generated files, then runs the command that writes them, the result staged
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: [slice-22]
     kind: slice
     why: >
