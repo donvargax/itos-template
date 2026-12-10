@@ -1751,3 +1751,17 @@ items:
       group branch; the tag sync, and the items carrying it, still say the old name. Renaming the
       tag to branch touches the config and every item tagged sync, so it was left out of slice-21's
       feat.
+  - id: slice-22
+    title: "A manifest lists generated files: new and check keep one side of their conflict and run the command that writes them"
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: slice
+    why: >
+      Issue #14. Two sibling features that each add npm dependencies conflict in pnpm-lock.yaml, so
+      a TypeScript template cannot offer them together: the lockfile is generated, and no branch of
+      the template can resolve it. The person, 2026-12-07: itos-template regenerates the lockfile at
+      render. Manifest version 6 adds generated (path, run) on the top, a stack and a feature;
+      scenarios in new.feature and check.feature say the rest.
+    tags: [new, check]
