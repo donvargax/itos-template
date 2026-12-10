@@ -1754,8 +1754,8 @@ items:
   - id: slice-22
     title: "A manifest lists generated files: new and check keep one side of their conflict and run the command that writes them"
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: slice
     why: >
