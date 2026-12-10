@@ -1778,3 +1778,14 @@ items:
       a listed path, runs its command in the project and leaves the result staged with the merge
       (decision 37). Scenarios in update.feature.
     tags: [update]
+  - id: sync-generated
+    title: branch sync treats a manifest's generated files as update does
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      Issue #14 names it: a stack that adds a dependency after a feature branched off it conflicts
+      in the lockfile when branch sync merges it down. Waits on slice-22 and slice-23.
+    tags: [sync]
