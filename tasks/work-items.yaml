@@ -1789,3 +1789,14 @@ items:
       Issue #14 names it: a stack that adds a dependency after a feature branched off it conflicts
       in the lockfile when branch sync merges it down. Waits on slice-22 and slice-23.
     tags: [sync]
+  - id: adopt-generated
+    title: adopt compares a project with a baseline render whose generated files its command wrote
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      After slice-22, a baseline render keeps one side of a generated file and adopt would report
+      the lockfile as differing from the project. Decide whether adopt runs the command or leaves
+      generated paths out of its comparison.
