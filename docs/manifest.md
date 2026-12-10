@@ -329,18 +329,17 @@ the program first, as a check is, run with no shell:
 version: 6
 stacks:
   - name: ts
+    generated:
+      - path: pnpm-lock.yaml
+        run: [pnpm, install, --lockfile-only]
 features:
   - name: react
     stack: ts
-    generated:
-      - path: pnpm-lock.yaml
-        run: [pnpm, install, --lockfile-only]
   - name: workers
     stack: ts
-    generated:
-      - path: pnpm-lock.yaml
-        run: [pnpm, install, --lockfile-only]
 ```
+
+A file every feature of a stack changes is listed once, on the stack, never on each feature.
 
 A combination's entries are the root's, then its stack's, then its features', in the manifest's
 order. While the chosen branches merge, a conflict confined to the paths those entries list keeps
