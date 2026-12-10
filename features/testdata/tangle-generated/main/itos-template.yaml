@@ -1,0 +1,22 @@
+# The tangle-generated fixture's manifest (docs/manifest.md): the tangle
+# fixture's, of version 6, its stack go listing the generated file deps.lock
+# and the command lockgen that writes it.
+version: 6
+stacks:
+  - name: go
+    generated:
+      - path: deps.lock
+        run: [lockgen]
+features:
+  - name: a
+    stack: go
+  - name: b
+    stack: go
+  - name: c
+    stack: go
+questions:
+  - name: name
+    literal: acme-widget
+    question: What is the project's name?
+    pattern: "[a-z][a-z0-9]*(-[a-z0-9]+)*"
+    case_forms: true
