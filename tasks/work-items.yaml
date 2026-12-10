@@ -1763,14 +1763,9 @@ items:
     title: update merges everything but the generated files, then runs the command that writes them, the result staged
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: [slice-22]
     kind: slice
-    why: >
-      Issue #14, after slice-22. A made project whose template changed dependencies conflicts in its
-      lockfile on update as a render does. update merges every other path, keeps the project side of
-      a listed path, runs its command in the project and leaves the result staged with the merge
-      (decision 37). Scenarios in update.feature.
     tags: [update]
   - id: sync-generated
     title: branch sync treats a manifest's generated files as update does
