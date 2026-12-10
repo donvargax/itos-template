@@ -171,6 +171,11 @@ type Project interface {
 	// Committed is the file path's contents, with /, in HEAD's tree, and
 	// false when the tree holds no file there.
 	Committed(path string) ([]byte, bool, error)
+	// Stage stages each of paths, with /, that the working tree holds, as it
+	// is: files a command wrote after Merge. It returns every change the
+	// index then makes from HEAD, sorted by path, as Merge does, and fails
+	// while a merge's conflicts are left unmerged.
+	Stage(paths []string) ([]Change, error)
 	Merger
 }
 

@@ -355,6 +355,10 @@ type Project struct {
 	Stages map[string][3]*port.File
 	// Merges counts the merges made.
 	Merges int
+	// Unstageable is why Stage fails, when it does.
+	Unstageable error
+	// Staged are the paths Stage was asked to stage, in order.
+	Staged []string
 	// Labels are the labels the last Merge was given.
 	Labels port.Labels
 }
@@ -374,6 +378,28 @@ func (p *Project) Committed(path string) ([]byte, bool, error) {
 	}
 	f, ok := p.Head[path]
 	return f.Data, ok, nil
+}
+
+// Stage stages each of paths Tree holds, which a command may have written
+// there, and gives every change Tree makes from Head, in path order.
+func (p *Project) Stage(paths []string) ([]port.Change, error) {
+	if p.Unstageable != nil {
+		return nil, p.Unstageable
+	}
+	p.Staged = append(p.Staged, paths...)
+	all := map[string]struct{}{}
+	for _, m := range []map[string]port.File{p.Head, p.Tree} {
+		for path := range m {
+			all[path] = struct{}{}
+		}
+	}
+	var changes []port.Change
+	for _, path := range slices.Sorted(maps.Keys(all)) {
+		if change, ok := changeOf(path, side(p.Head, path), side(p.Tree, path)); ok {
+			changes = append(changes, change)
+		}
+	}
+	return changes, nil
 }
 
 // Merge merges every path of base, Head and target: the side that changed

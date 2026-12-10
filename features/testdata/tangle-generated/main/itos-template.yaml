@@ -20,3 +20,7 @@ questions:
     question: What is the project's name?
     pattern: "[a-z][a-z0-9]*(-[a-z0-9]+)*"
     case_forms: true
+# The releases the steps cut write release.txt on the root branch: it is the
+# template's own.
+template_only:
+  - release.txt

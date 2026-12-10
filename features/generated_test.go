@@ -95,6 +95,16 @@ func removeLockgen() {
 	}
 }
 
+// lockgenProgram is the file lockgen is built into, lockgen.exe on windows,
+// where a program is found by its extension.
+func lockgenProgram() string {
+	name := "lockgen"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return filepath.Join(lockgenDir, name)
+}
+
 // useLockgen puts lockgen, built from testdata/lockgen, on the PATH of what
 // the scenario runs.
 func (w *world) useLockgen() error {
@@ -102,11 +112,7 @@ func (w *world) useLockgen() error {
 		if lockgenDir, lockgenErr = os.MkdirTemp("", "itos-template-features-lockgen-"); lockgenErr != nil {
 			return
 		}
-		name := "lockgen"
-		if runtime.GOOS == "windows" {
-			name += ".exe"
-		}
-		cmd := exec.Command("go", "build", "-o", filepath.Join(lockgenDir, name), "./features/testdata/lockgen")
+		cmd := exec.Command("go", "build", "-o", lockgenProgram(), "./features/testdata/lockgen")
 		cmd.Dir = w.root
 		if out, err := cmd.CombinedOutput(); err != nil {
 			lockgenErr = fmt.Errorf("building lockgen: %v\n%s", err, out)
@@ -246,7 +252,7 @@ func (w *world) projectWithDependency(dir, version, stack, features string) erro
 	if err := writeFile(filepath.Join(project, "deps", "own.txt"), "own\n"); err != nil {
 		return err
 	}
-	cmd := exec.Command("lockgen")
+	cmd := exec.Command(lockgenProgram())
 	cmd.Dir = project
 	cmd.Env = w.env()
 	if out, err := cmd.CombinedOutput(); err != nil {

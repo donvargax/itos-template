@@ -277,7 +277,7 @@ func TestMergeTakesTheReleasesChangeKeepsTheProjectsAndStagesTheNewRecord(t *tes
 	u, err := s.Merge(p,
 		files("README.md", "# acme\n", "release.txt", "v1.0.0\n"),
 		files("README.md", "# acme\n", "release.txt", "v1.1.0\n", "added.txt", "added\n"),
-		next(), "main")
+		next(), "main", Generating{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestMergeLeavesTheDeclinedPathsOutOfBothRenders(t *testing.T) {
 	u, err := s.Merge(p,
 		files("README.md", "# acme\n", "release.txt", "v1.0.0\n", "gone.txt", "theirs\n", "deleted.txt", "d\n", "docsx", "x\n"),
 		files("README.md", "# acme\n", "release.txt", "v1.1.0\n", "docs/blue-fox.md", "new\n", "deleted.txt", "d2\n", "docsx", "y\n"),
-		next(), "main")
+		next(), "main", Generating{})
 	if err == nil {
 		t.Fatalf("the project's deletion of deleted.txt, which is not declined, merged cleanly: %+v", u)
 	}
@@ -357,7 +357,7 @@ func TestMergeKeepsAProjectsChangeToItsRecord(t *testing.T) {
 	}
 	n := next()
 	n.Template = r.Template
-	if _, err := s.Merge(p, nil, nil, n, "main"); err != nil {
+	if _, err := s.Merge(p, nil, nil, n, "main", Generating{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := p.Tree[project.RecordFile].Data; string(got) != string(recordFile(t, n)) {
@@ -372,7 +372,7 @@ func TestMergeLeavesAConflictRefusingWithTheUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := s.Merge(p, files("release.txt", "v1.0.0\n"), files("release.txt", "v1.1.0\n"), next(), "main")
+	u, err := s.Merge(p, files("release.txt", "v1.0.0\n"), files("release.txt", "v1.1.0\n"), next(), "main", Generating{})
 	var conflicted *Conflicted
 	if !errors.As(err, &conflicted) || conflicted.Release != "v1.1.0" || !slices.Equal(conflicted.Paths, []string{"release.txt"}) {
 		t.Fatalf("Merge = %v", err)
@@ -396,7 +396,7 @@ func TestMergeLabelsARenderOfTheBranchHeadsByItsRootsCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Merge(p, nil, nil, next(), "trunk"); err != nil {
+	if _, err := s.Merge(p, nil, nil, next(), "trunk", Generating{}); err != nil {
 		t.Fatal(err)
 	}
 	if p.Labels != (port.Labels{Base: "template 0123456", Target: "template v1.1.0"}) {
@@ -411,12 +411,12 @@ func TestMergeOfNoChangeIsEmptyListsAndAFailurePassesOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, err := s.Merge(p, files("a", "1\n"), files("a", "1\n"), r, "main")
+	u, err := s.Merge(p, files("a", "1\n"), files("a", "1\n"), r, "main", Generating{})
 	if err != nil || u.Changed == nil || len(u.Changed) != 0 || u.Conflicts == nil {
 		t.Errorf("an update changing nothing is %+v, %v", u, err)
 	}
 	p.Fail = errors.New("cannot merge")
-	if u, err := s.Merge(p, nil, nil, next(), "main"); u != nil || err == nil || err.Error() != "cannot merge" {
+	if u, err := s.Merge(p, nil, nil, next(), "main", Generating{}); u != nil || err == nil || err.Error() != "cannot merge" {
 		t.Errorf("a merge that fails gives %v, %v", u, err)
 	}
 }
@@ -439,5 +439,106 @@ func TestEachRefusalSaysWhatItIs(t *testing.T) {
 		if !strings.Contains(c.err.Error(), c.want) {
 			t.Errorf("%T says %q", c.err, c.err.Error())
 		}
+	}
+}
+
+// A generated file keeps the project's side through the merge, whatever the
+// release and the project changed it to, and its command then runs in the
+// project's top folder and what it wrote is staged and counted among the
+// changes; a command that fails leaves the file as the project had it.
+func TestMergeKeepsAGeneratedFileRunsItsCommandAndStagesWhatItWrote(t *testing.T) {
+	var ran, told []string
+	p := clean(t, recorded())
+	p.Head["deps.lock"] = port.File{Path: "deps.lock", Mode: 0o644, Data: []byte("project\n")}
+	gen := func(fail bool) Generating {
+		return Generating{
+			Commands: []template.Command{{Path: "deps.lock", Words: manifest.Words{"gen", "blue-fox"}}},
+			Run: porttest.Programs{"gen": func(dir string, args []string) ([]byte, bool) {
+				ran = append(ran, dir+": gen "+strings.Join(args, " "))
+				if fail {
+					return []byte("no network\n"), false
+				}
+				p.Tree["deps.lock"] = port.File{Path: "deps.lock", Mode: 0o644, Data: []byte("generated\n")}
+				return nil, true
+			}},
+			Running: func(c template.Command) { told = append(told, c.Path+" "+c.Words.String()) },
+		}
+	}
+	s, err := Open(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := files("README.md", "# acme\n", "deps.lock", "old\n")
+	target := files("README.md", "# acme\n", "deps.lock", "new\n", "src.txt", "s\n")
+	u, err := s.Merge(p, base, target, next(), "main", gen(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"/home/you/made: gen blue-fox"}; !slices.Equal(ran, want) {
+		t.Errorf("the command ran as %q, not %q", ran, want)
+	}
+	if want := []string{"deps.lock gen blue-fox"}; !slices.Equal(told, want) {
+		t.Errorf("Running was told %q, not %q", told, want)
+	}
+	if got := string(p.Tree["deps.lock"].Data); got != "generated\n" || !slices.Equal(p.Staged, []string{"deps.lock"}) {
+		t.Errorf("deps.lock is %q, staged %q", got, p.Staged)
+	}
+	var changed []string
+	for _, c := range u.Changed {
+		changed = append(changed, string(c.Kind)+" "+c.Path)
+	}
+	if want := []string{"modified .itos-template.yaml", "modified deps.lock", "added src.txt"}; !slices.Equal(changed, want) {
+		t.Errorf("the update changed %q, not %q", changed, want)
+	}
+
+	p = clean(t, recorded())
+	p.Head["deps.lock"] = port.File{Path: "deps.lock", Mode: 0o644, Data: []byte("project\n")}
+	s, err = Open(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err = s.Merge(p, base, target, next(), "main", gen(true))
+	var failed *template.GenerateFailed
+	if !errors.As(err, &failed) || failed.Path != "deps.lock" || string(failed.Output) != "no network\n" || u == nil {
+		t.Fatalf("Merge = %+v, %v", u, err)
+	}
+	if got := string(p.Tree["deps.lock"].Data); got != "project\n" || p.Staged != nil {
+		t.Errorf("deps.lock is %q, staged %q: not the project's, untouched", got, p.Staged)
+	}
+	if _, ok := p.Tree["src.txt"]; !ok {
+		t.Error("the rest of the merge is not left staged")
+	}
+}
+
+// A merge that left conflicts runs no generated file's command.
+func TestMergeRunsNoGeneratedCommandWhileTheMergeIsConflicted(t *testing.T) {
+	p := clean(t, recorded())
+	p.Head["a.txt"] = port.File{Path: "a.txt", Mode: 0o644, Data: []byte("3\n")}
+	s, err := Open(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran := false
+	run := porttest.Programs{"gen": func(string, []string) ([]byte, bool) { ran = true; return nil, true }}
+	_, err = s.Merge(p, files("a.txt", "1\n"), files("a.txt", "2\n"), next(), "main",
+		Generating{Commands: []template.Command{{Path: "deps.lock", Words: manifest.Words{"gen"}}}, Run: run})
+	var conflicted *Conflicted
+	if !errors.As(err, &conflicted) || !slices.Equal(conflicted.Paths, []string{"a.txt"}) || ran {
+		t.Errorf("Merge = %v; the command ran: %v", err, ran)
+	}
+}
+
+// A generated file that cannot be staged is the port's failure, returned.
+func TestMergeReturnsTheFailureToStageWhatACommandWrote(t *testing.T) {
+	p := clean(t, recorded())
+	p.Unstageable = errors.New("index locked")
+	s, err := Open(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Merge(p, files("README.md", "# blue-fox\n"), files("README.md", "# blue-fox\n"), next(), "main",
+		Generating{Commands: []template.Command{{Path: "deps.lock", Words: manifest.Words{"gen"}}}, Run: porttest.Programs{"gen": func(string, []string) ([]byte, bool) { return nil, true }}})
+	if err != p.Unstageable {
+		t.Errorf("Merge = %v", err)
 	}
 }

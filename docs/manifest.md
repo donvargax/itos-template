@@ -358,6 +358,15 @@ the error output with `--json`, as it prints setup steps, so nothing of the temp
 unseen. A command that cannot start or exits other than 0 refuses the render with exit 1, naming
 the file and the command, and leaves no folder behind.
 
+`update` keeps the project's side of each file the target release's manifest lists for the
+project's combination, whatever the release and the project changed what it is written from: it
+merges every other path as it does, then runs each command in the project's top folder, in a
+render's order, printing it as `new` does, and stages what it wrote with the merge. It still
+commits nothing. A command that fails refuses the update with exit 1, naming the file and the
+command, the rest of the merge staged and the file as the project had it, for the person to run
+the command and stage its file. While the merge has conflicts in other paths no command runs, as
+the files it reads are not yet the ones the person means: resolve them, then run the command.
+
 A path may meet only one entry in a combination: one the root lists is listed nowhere else, one a
 stack lists is listed on none of its features, and two features of a stack list different paths.
 Two stacks may each list the same path, each with its own command. A manifest that lists one twice

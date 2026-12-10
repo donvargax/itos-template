@@ -337,7 +337,7 @@ Feature: update brings a made project to a newer template release by a 3-way mer
   # v1.1.0's go/b adding a dependency, deps/delta.txt (with deps.lock as lockgen would write it on
   # go/b). The project in "locked" is made by new from v1.0.0 with the features a and b, and then
   # adds a dependency of its own, deps/own.txt, deps.lock written again by lockgen, committed.
-  @ID-UPDATE-26 @slice-23 @wip
+  @ID-UPDATE-26 @slice-23
   Scenario: update merges a release that changed a generated file's sources, runs its command and stages what it wrote
     Given the template "tangle" with generated deps released as "v1.0.0" and "v1.1.0", whose v1.1.0's go/b adds deps/delta.txt
     And a project in "locked" made by new from the release "v1.0.0" with stack "go", features "a" and "b", and a committed dependency deps/own.txt
@@ -350,7 +350,7 @@ Feature: update brings a made project to a newer template release by a 3-way mer
     And the HEAD of "locked" is unchanged
     And its standard output says "lockgen"
 
-  @ID-UPDATE-27 @slice-23 @wip
+  @ID-UPDATE-27 @slice-23
   Scenario: a generated file's command that fails leaves the merge staged, the file as the project had it, with exit 1 naming both
     Given the template "tangle" with generated deps released as "v1.0.0" and "v1.1.0", whose v1.1.0's go/b adds deps/delta.txt and whose v1.1.0's manifest writes deps.lock with "lockgen --fail"
     And a project in "locked" made by new from the release "v1.0.0" with stack "go", features "a" and "b", and a committed dependency deps/own.txt
