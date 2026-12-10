@@ -155,7 +155,7 @@ func TestOpenRefusesATemplateWithNoManifestToRead(t *testing.T) {
 }
 
 func TestOpenRefusesAManifestNamingEveryProblemAndTheRootBranch(t *testing.T) {
-	_, err := Open("../acme", withManifest(acme(), "version: 6\nstacks: []\n"))
+	_, err := Open("../acme", withManifest(acme(), "version: 7\nstacks: []\n"))
 	var invalid *ManifestInvalid
 	if !errors.As(err, &invalid) || invalid.Root != "main" || len(invalid.Problems) != 2 {
 		t.Fatalf("Open = %v", err)
@@ -165,7 +165,7 @@ func TestOpenRefusesAManifestNamingEveryProblemAndTheRootBranch(t *testing.T) {
 func TestRenderMergesTheBranchesReplacesTheLiteralsAndRecordsEveryCommit(t *testing.T) {
 	tpl := open(t, acme())
 	w, d, g := writer()
-	p, err := tpl.Render(combination(t, tpl, "sh", "extra"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	p, err := tpl.Render(combination(t, tpl, "sh", "extra"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestBaselineIsWhatRenderWouldWriteWithNothingWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, d, _ := writer()
-	p, err := tpl.Render(combination(t, tpl, "sh", "extra"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	p, err := tpl.Render(combination(t, tpl, "sh", "extra"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestRenderCommitsAsTheIdentityGiven(t *testing.T) {
 	w, _, g := writer()
 	g.Who = nil
 	by := port.Identity{Name: "check", Email: "check@localhost"}
-	p, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "tmp"}, &by, w)
+	p, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "tmp"}, &by, w, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ const firstCommit = "version: 4\nfirst_commit: \"chore: start acme-widget\\n\\nM
 func TestRenderCommitsTheManifestsFirstCommitItsLiteralsReplaced(t *testing.T) {
 	tpl := open(t, withManifest(acme(), strings.Replace(manifestText, "version: 2\n", firstCommit, 1)))
 	w, _, g := writer()
-	if _, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w); err != nil {
+	if _, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil); err != nil {
 		t.Fatal(err)
 	}
 	want := "chore: start blue-fox\n\nMade for Blue Corp, BLUE_FOX.\r\n\nTask: T-1\n"
@@ -267,7 +267,7 @@ func TestRenderCommitsTheManifestsFirstCommitItsLiteralsReplaced(t *testing.T) {
 		t.Errorf("the first commit's message is %q, not %q", got, want)
 	}
 	tpl = open(t, acme())
-	if _, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "other", New: true}, nil, w); err != nil {
+	if _, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "other", New: true}, nil, w, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := g.Commits["other"].Message; !strings.HasPrefix(got, "chore: make the project from its template\n") {
@@ -281,7 +281,7 @@ func TestRenderRefusesABranchTheManifestImpliesAndTheTemplateLacks(t *testing.T)
 	c := combination(t, tpl, "sh", "extra")
 	delete(repo.Branches, "sh/extra")
 	w, d, _ := writer()
-	_, err := tpl.Render(c, taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	_, err := tpl.Render(c, taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	var none *NoBranch
 	if !errors.As(err, &none) || none.Branch != "sh/extra" {
 		t.Fatalf("Render = %v", err)
@@ -296,7 +296,7 @@ func TestRenderRefusesBranchesThatDoNotMergeCleanlyNamingThem(t *testing.T) {
 	repo.Branches["sh/more"]["extra.txt"] = &fstest.MapFile{Data: []byte("changed\n")}
 	tpl := open(t, repo)
 	w, d, _ := writer()
-	_, err := tpl.Render(combination(t, tpl, "sh", "extra", "more"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	_, err := tpl.Render(combination(t, tpl, "sh", "extra", "more"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	var conflict *MergeConflict
 	if !errors.As(err, &conflict) || conflict.Branch != "sh/more" || !slices.Equal(conflict.Into, []string{"stack/sh", "sh/extra"}) || !slices.Equal(conflict.Paths, []string{"extra.txt"}) {
 		t.Fatalf("Render = %v", err)
@@ -311,7 +311,7 @@ func TestRenderRefusesATemplateHoldingTheRecordsFile(t *testing.T) {
 	repo.Branches["stack/sh"][project.RecordFile] = &fstest.MapFile{Data: []byte("x\n")}
 	tpl := open(t, repo)
 	w, d, _ := writer()
-	_, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	_, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	var holds *HoldsRecord
 	if !errors.As(err, &holds) || holds.File != project.RecordFile {
 		t.Fatalf("Render = %v", err)
@@ -327,7 +327,7 @@ func TestRenderRefusesAnAnswerThatMakesTwoFilesOneWithoutWriting(t *testing.T) {
 	repo.Branches["stack/sh"]["blue-fox.txt"] = &fstest.MapFile{Data: []byte("two\n")}
 	tpl := open(t, repo)
 	w, d, _ := writer()
-	_, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	_, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	var same *render.SameName
 	if !errors.As(err, &same) || same.To != "blue-fox.txt" {
 		t.Fatalf("Render = %v", err)
@@ -341,7 +341,7 @@ func TestRenderRefusesBeforeWritingWhenGitKnowsNoOne(t *testing.T) {
 	tpl := open(t, acme())
 	w, d, g := writer()
 	g.Who = nil
-	if _, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w); !errors.Is(err, porttest.ErrNoIdentity) {
+	if _, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil); !errors.Is(err, porttest.ErrNoIdentity) {
 		t.Fatalf("Render = %v", err)
 	}
 	if len(d.Folders) != 0 {
@@ -356,7 +356,7 @@ func TestRenderRefusesASubmoduleWritingNothing(t *testing.T) {
 	repo.Branches["stack/sh"]["vendor/lib"] = &fstest.MapFile{Mode: porttest.Submodule}
 	tpl := open(t, repo)
 	w, d, _ := writer()
-	_, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	_, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	var submodule *render.Submodule
 	if !errors.As(err, &submodule) || submodule.Path != "vendor/lib" {
 		t.Errorf("Render = %v", err)
@@ -375,7 +375,7 @@ func TestRenderPassesAGitFailureThrough(t *testing.T) {
 		broken := errors.New("git cannot read the repository")
 		tpl.repo.(*porttest.Repository).Fails = map[string]error{method: broken}
 		w, d, _ := writer()
-		if _, err := tpl.Render(c, taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w); !errors.Is(err, broken) {
+		if _, err := tpl.Render(c, taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil); !errors.Is(err, broken) {
 			t.Errorf("%s failing: Render = %v", method, err)
 		}
 		if _, ok := d.Folders["made"]; ok {

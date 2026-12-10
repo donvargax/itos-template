@@ -47,7 +47,7 @@ func TestNewestIsTheHighestCompleteStableReleaseAndTheRenderIsIts(t *testing.T) 
 		t.Errorf("the newest release is %q, not v1.10.0: semver orders them, a pre-release is never the newest", tpl.Release())
 	}
 	w, d, _ := writer()
-	p, err := tpl.Render(combination(t, tpl, "sh", "extra"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+	p, err := tpl.Render(combination(t, tpl, "sh", "extra"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestATemplateWithNoCompleteStableReleaseRendersItsHeads(t *testing.T) {
 			continue
 		}
 		w, d, _ := writer()
-		p, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+		p, err := tpl.Render(combination(t, tpl, "sh"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -146,7 +146,7 @@ func TestUseReleaseRendersTheReleaseNamedAPreReleaseToo(t *testing.T) {
 			t.Fatal(err)
 		}
 		w, d, _ := writer()
-		p, err := tpl.Render(combination(t, tpl, "py", "tool"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w)
+		p, err := tpl.Render(combination(t, tpl, "py", "tool"), taken(t, tpl.Manifest, answers), project.Folder{Path: "made", New: true}, nil, w, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

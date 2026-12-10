@@ -1,6 +1,7 @@
 package template
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/donvargax/itos-template/internal/caseform"
@@ -13,6 +14,11 @@ import (
 // checker is who each render check makes is committed by: a render no one
 // keeps, so a CI with no git identity configured can check a template.
 var checker = port.Identity{Name: "itos-template check", Email: "itos-template@localhost"}
+
+// errGenerateFailed is what stops a render of check's when the command of a
+// generated file fails: the failure is the combination's result, a failed
+// check, and no error.
+var errGenerateFailed = errors.New("a generated file's command failed")
 
 // Result is what checking one combination found: Err, why it was not
 // rendered, or else the literals its render kept and each of its checks as
@@ -119,13 +125,28 @@ func (t *Template) checkCombination(c manifest.Combination, answers manifest.Ans
 		return result
 	}
 	defer folders.Remove(dir)
+	failed := false
+	commands := t.Commands(c, answers)
+	w.Generate = func(folder string) error {
+		for _, command := range commands {
+			output, ok := run.Run(folder, command.Words)
+			ran := Ran{Check: command.Words, Status: Passed, Output: output}
+			if !ok {
+				ran.Status, failed = Failed, true
+			}
+			result.Checks = append(result.Checks, ran)
+			if failed {
+				return errGenerateFailed
+			}
+		}
+		return nil
+	}
 	_, files, err := t.render(c, answers, project.Folder{Path: dir}, &checker, w)
-	if err != nil {
+	if err != nil && !failed {
 		result.Err = err
 		return result
 	}
 	result.Leftovers = scan.Leftovers(files)
-	failed := false
 	for _, check := range t.Manifest.ChecksOf(c) {
 		words := replaced(r, check.Run)
 		if failed {

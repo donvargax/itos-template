@@ -79,7 +79,16 @@ func (t *Template) Root() string { return t.root }
 // The commit is by by when it is given, an identity for a render no one
 // keeps; without it the commit is the person's and git must know who they
 // are.
-func (t *Template) Render(c manifest.Combination, answers manifest.Answers, into project.Folder, by *port.Identity, w project.Writer) (*project.Project, error) {
+//
+// Once the files are written, the commands of the combination's generated
+// files run in the folder, in order, with g's runner, g's Running told of each
+// before it runs (Generate), and what they wrote is part of the first commit;
+// a nil g runs none.
+func (t *Template) Render(c manifest.Combination, answers manifest.Answers, into project.Folder, by *port.Identity, w project.Writer, g *Generating) (*project.Project, error) {
+	if g != nil {
+		commands := t.Commands(c, answers)
+		w.Generate = func(folder string) error { return Generate(folder, commands, g.Run, g.Running) }
+	}
 	p, _, err := t.render(c, answers, into, by, w)
 	return p, err
 }
@@ -166,7 +175,11 @@ func (t *Template) plan(c manifest.Combination, answers manifest.Answers) ([]por
 		}
 		commits[b], merged[i] = sha, sha
 	}
-	tree, err := t.repo.Merge(merged)
+	var generated []string
+	for _, g := range m.GeneratedOf(c) {
+		generated = append(generated, g.Path)
+	}
+	tree, err := t.repo.Merge(merged, generated)
 	if err != nil {
 		var conflict *port.Conflict
 		if errors.As(err, &conflict) {

@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -100,8 +103,11 @@ var identity = []string{
 // as git merge does, and returns the merged tree's files, every file's
 // contents read by one git cat-file. Each merge after the first is made
 // from a commit of the one before, so git finds each merge's base as it
-// would in a working tree. A merge with conflicts is a *port.Conflict.
-func (r *Repo) Merge(commits []string) ([]port.File, error) {
+// would in a working tree. A merge whose conflicts are all in the paths
+// generated lists keeps, in each, the side already merged, the commits
+// before it; any other conflict is a *port.Conflict, naming the paths
+// that are not generated ones.
+func (r *Repo) Merge(commits, generated []string) ([]port.File, error) {
 	commit := commits[0]
 	tree, err := r.git("rev-parse", commit+"^{tree}")
 	if err != nil {
@@ -111,12 +117,22 @@ func (r *Repo) Merge(commits []string) ([]port.File, error) {
 		out, err := run(r.dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", commit, next)
 		if exitCode(err) == 1 {
 			lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-			return nil, &port.Conflict{At: i + 1, Paths: lines[1:]}
+			var kept []string
+			for _, path := range lines[1:] {
+				if !slices.Contains(generated, path) {
+					kept = append(kept, path)
+				}
+			}
+			if len(kept) > 0 {
+				return nil, &port.Conflict{At: i + 1, Paths: kept}
+			}
+			tree, err = r.keep(lines[0], commit, lines[1:])
+		} else if err == nil {
+			tree, _, _ = strings.Cut(strings.TrimSpace(string(out)), "\n")
 		}
 		if err != nil {
 			return nil, err
 		}
-		tree, _, _ = strings.Cut(strings.TrimSpace(string(out)), "\n")
 		merged, err := command{dir: r.dir, env: identity}.output("commit-tree", tree, "-p", commit, "-p", next, "-m", "Merge "+next)
 		if err != nil {
 			return nil, err
@@ -124,6 +140,40 @@ func (r *Repo) Merge(commits []string) ([]port.File, error) {
 		commit = strings.TrimSpace(string(merged))
 	}
 	return r.files(tree)
+}
+
+// keep is the tree that is tree with each of paths as the commit commit
+// holds it, or without it when commit holds none: a conflicted file, whose
+// markers git wrote into tree, kept as the side already merged has it. The
+// entries come from one ls-tree, whose lines update-index reads as they are;
+// an entry with the mode 0, written first for each path, removes it, which
+// --force-remove would were the clone not bare.
+func (r *Repo) keep(tree, commit string, paths []string) (string, error) {
+	listed, err := r.git(append([]string{"ls-tree", commit, "--"}, paths...)...)
+	if err != nil {
+		return "", err
+	}
+	var info strings.Builder
+	for _, path := range paths {
+		info.WriteString("0 " + strings.Repeat("0", len(tree)) + "\t" + path + "\n")
+	}
+	if listed != "" {
+		info.WriteString(listed + "\n")
+	}
+	dir, err := os.MkdirTemp("", "itos-template-index-")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
+	if _, err := (command{dir: r.dir, env: env}).output("read-tree", tree); err != nil {
+		return "", err
+	}
+	if _, err := (command{dir: r.dir, env: env, stdin: strings.NewReader(info.String())}).output("update-index", "--index-info"); err != nil {
+		return "", err
+	}
+	written, err := command{dir: r.dir, env: env}.output("write-tree")
+	return strings.TrimSpace(string(written)), err
 }
 
 // Tags are the clone's tags that name a commit, read by one git

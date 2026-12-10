@@ -381,7 +381,7 @@ Feature: check renders every combination a template allows and runs its checks
   # the combination as a failed check does, its checks not run; the other combinations are still
   # checked. The fixture is new.feature's "tangle" with generated deps, whose go/a and go/c
   # still conflict in notes.txt, so check exits 1 for go + a + c alone.
-  @ID-CHECK-29 @slice-22 @wip
+  @ID-CHECK-29 @slice-22
   Scenario: check renders sibling features that each change a generated file, running its command first
     Given the template "tangle" with generated deps
     When itos-template runs with "check {template} --answer name=blue-fox"
@@ -390,7 +390,7 @@ Feature: check renders every combination a template allows and runs its checks
     And its report says "go + b + c" passed
     And its report shows the checks of "go + a + b" in order: "lockgen"
 
-  @ID-CHECK-30 @slice-22 @wip
+  @ID-CHECK-30 @slice-22
   Scenario: a generated file's command that fails fails its combination with exit 1, the others still checked
     Given the template "tangle" with generated deps, its feature "b" listing "b.lock" written by "lockgen --fail"
     When itos-template runs with "check {template} --answer name=blue-fox"

@@ -169,3 +169,22 @@ func TestCloneFailingToReadItsHistoryFindsNoAncestor(t *testing.T) {
 		t.Errorf("IsAncestor failing = %v, %v", is, err)
 	}
 }
+
+// A merge keeps, in a generated file, the side the earlier commits hold.
+func TestRepositoryMergeKeepsTheMergedSideOfAGeneratedFileOnly(t *testing.T) {
+	r := &Repository{Root: "main", Branches: map[string]fstest.MapFS{
+		"main": {"a.lock": {Data: []byte("main\n")}, "b.txt": {Data: []byte("main\n")}},
+		"a":    {"a.lock": {Data: []byte("a\n")}, "b.txt": {Data: []byte("main\n")}},
+		"b":    {"a.lock": {Data: []byte("b\n")}, "b.txt": {Data: []byte("b\n")}},
+	}}
+	_, err := r.Merge([]string{"commit of a", "commit of b"}, []string{"a.lock"})
+	var conflict *port.Conflict
+	if !errors.As(err, &conflict) || !slices.Equal(conflict.Paths, []string{"b.txt"}) {
+		t.Fatalf("Merge = %v", err)
+	}
+	r.Branches["b"]["b.txt"] = &fstest.MapFile{Data: []byte("main\n")}
+	files, err := r.Merge([]string{"commit of a", "commit of b"}, []string{"a.lock"})
+	if err != nil || string(files[0].Data) != "a\n" {
+		t.Errorf("Merge = %v, %v", files, err)
+	}
+}

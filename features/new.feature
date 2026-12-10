@@ -985,7 +985,7 @@ Feature: new makes a project from a template
   # on the PATH on every system, Windows too: it writes deps.lock in the folder it runs in, the
   # line "# written by lockgen" and then the name of each file in deps/, sorted, without its .txt;
   # given --fail it writes nothing, says "lockgen failed" on stderr and exits 1.
-  @ID-NEW-68 @slice-22 @wip
+  @ID-NEW-68 @slice-22
   Scenario: new renders two sibling features that each change a generated file, and commits what its command wrote
     Given the template "tangle" with generated deps
     When itos-template runs with "new {template} made --stack go --feature a --feature b --answer name=blue-fox"
@@ -997,7 +997,7 @@ Feature: new makes a project from a template
     And the folder "made" is a git repository with exactly 1 commit
     And the working tree of "made" has no changes
 
-  @ID-NEW-69 @slice-22 @wip
+  @ID-NEW-69 @slice-22
   Scenario: new runs a generated file's command on a render with no conflict too, and prints it
     Given the template "tangle" with generated deps
     When itos-template runs with "new {template} made --stack go --answer name=blue-fox"
@@ -1005,7 +1005,7 @@ Feature: new makes a project from a template
     And the file "made/deps.lock" contains "# written by lockgen"
     And its standard output says "lockgen"
 
-  @ID-NEW-70 @slice-22 @wip
+  @ID-NEW-70 @slice-22
   Scenario: a conflict outside the generated files is still refused with exit 1, naming the file, and nothing is written
     Given the template "tangle" with generated deps
     When itos-template runs with "new {template} made --stack go --feature a --feature c --answer name=blue-fox --json"
@@ -1015,7 +1015,7 @@ Feature: new makes a project from a template
     And its error output does not say "deps.lock"
     And the path "made" does not exist
 
-  @ID-NEW-71 @slice-22 @wip
+  @ID-NEW-71 @slice-22
   Scenario: a generated file's command that fails refuses the render with exit 1, naming the file and the command, and leaves nothing
     Given the template "tangle" with generated deps written by "lockgen --fail"
     When itos-template runs with "new {template} made --stack go --feature a --feature b --answer name=blue-fox --json"
@@ -1025,7 +1025,7 @@ Feature: new makes a project from a template
     And its error output says "lockgen --fail"
     And the path "made" does not exist
 
-  @ID-NEW-72 @slice-22 @wip
+  @ID-NEW-72 @slice-22
   Scenario: new refuses a manifest of version 5 that lists generated files with exit 2, naming the key
     Given the template "tangle" with generated deps, its manifest of version 5
     When itos-template runs with "new {template} made --stack go --answer name=blue-fox"
@@ -1033,7 +1033,7 @@ Feature: new makes a project from a template
     And its error output says "generated"
     And the path "made" does not exist
 
-  @ID-NEW-73 @slice-22 @wip
+  @ID-NEW-73 @slice-22
   Scenario: new refuses a manifest whose root and stack both list one generated file with exit 2, naming it
     Given the template "tangle" with generated deps, its root listing "deps.lock" too
     When itos-template runs with "new {template} made --stack go --answer name=blue-fox"

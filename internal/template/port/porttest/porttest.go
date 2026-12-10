@@ -94,9 +94,10 @@ func (r *Repository) File(commit, name string) ([]byte, bool, error) {
 // Merge lays the tree of each commit after the first over the files of
 // those before it, a file both hold the same being one file; a file the
 // commit holds otherwise than the commits before it is a conflict, a
-// *port.Conflict naming every such file. The files come in path order, as
+// *port.Conflict naming every such file, unless it is one of generated, whose
+// file the commits before it hold stays. The files come in path order, as
 // git's are.
-func (r *Repository) Merge(commits []string) ([]port.File, error) {
+func (r *Repository) Merge(commits, generated []string) ([]port.File, error) {
 	if err := r.Fails["Merge"]; err != nil {
 		return nil, err
 	}
@@ -110,7 +111,9 @@ func (r *Repository) Merge(commits []string) ([]port.File, error) {
 		for _, p := range slices.Sorted(maps.Keys(tree)) {
 			f := file(p, tree[p])
 			if before, ok := merged[p]; ok && (before.Mode != f.Mode || string(before.Data) != string(f.Data)) {
-				conflicts = append(conflicts, p)
+				if !slices.Contains(generated, p) {
+					conflicts = append(conflicts, p)
+				}
 				continue
 			}
 			merged[p] = f

@@ -352,3 +352,32 @@ func TestARecordDeclinesAPathAndWhatIsUnderIt(t *testing.T) {
 		t.Errorf("a record declining nothing kept %v", kept)
 	}
 }
+
+// Generate runs once the files are written and before the commit, in the
+// project's folder, and what it writes is in the first commit; a failure
+// removes what was written and commits nothing.
+func TestWriteRunsGenerateBeforeTheCommitAndItsFailureRemovesTheFolder(t *testing.T) {
+	w, d, g := fakes()
+	w.Generate = func(folder string) error {
+		if _, ok := d.Folders[folder]["README.md"]; !ok {
+			t.Errorf("Generate ran before the files were written")
+		}
+		d.Folders[folder]["deps.lock"] = port.File{Path: "deps.lock", Mode: 0o644, Data: []byte("locked\n")}
+		return nil
+	}
+	if _, err := w.Write(Folder{Path: "made", New: true}, files, record, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(g.Commits["made"].Files["deps.lock"].Data); got != "locked\n" {
+		t.Errorf("the first commit holds deps.lock as %q", got)
+	}
+	broken := errors.New("the lock cannot be written")
+	w, d, g = fakes()
+	w.Generate = func(string) error { return broken }
+	if _, err := w.Write(Folder{Path: "other", New: true}, files, record, "", nil); !errors.Is(err, broken) {
+		t.Fatalf("Write = %v", err)
+	}
+	if _, ok := d.Folders["other"]; ok || len(g.Commits) != 0 {
+		t.Errorf("the folder is left %v, committed %v", d.Folders["other"], g.Commits)
+	}
+}

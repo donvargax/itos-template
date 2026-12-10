@@ -36,8 +36,11 @@ type Repository interface {
 	File(commit, path string) ([]byte, bool, error)
 	// Merge merges each of commits after the first, in order, into the
 	// first, as git merge does, and returns the merged tree's files in git's
-	// order. A merge that leaves conflicts is a *Conflict.
-	Merge(commits []string) ([]File, error)
+	// order. A merge whose conflicts are all in the paths generated lists
+	// keeps in each the side already merged, the commits before it; a merge
+	// that leaves any other conflict is a *Conflict, naming the paths that
+	// are not generated ones.
+	Merge(commits, generated []string) ([]File, error)
 	// Tags are the repository's tags that name a commit, in no order.
 	Tags() ([]Tag, error)
 	// IsAncestor is whether commit is of or one of of's ancestors: on the

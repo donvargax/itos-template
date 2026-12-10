@@ -59,6 +59,12 @@ func templateProblem(err template.Error) (code int, problems []Problem) {
 	case *template.MergeConflict:
 		code, problems = CodeRefused, one("merge-conflict", "merging the template's branch %s into %s leaves conflicts in %s: the template's branches must merge cleanly; merge them in the template and resolve them there",
 			e.Branch, strings.Join(e.Into, " + "), strings.Join(e.Paths, ", "))
+	case *template.GenerateFailed:
+		why := strings.TrimSpace(string(e.Output))
+		if why != "" {
+			why = ": " + why
+		}
+		code, problems = CodeRefused, one("generate-failed", "the template's command writing %s, %s, failed%s", e.Path, e.Command, why)
 	case *template.NoRelease:
 		releases := "it has none"
 		if len(e.Releases) > 0 {

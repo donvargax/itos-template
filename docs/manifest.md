@@ -52,15 +52,16 @@ template_only:
 
 | Key             | What it holds                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
-| `version`       | `5`, this page's format; each earlier version lacks the keys a later one adds. Required.                |
-| `stacks`        | The stacks, at least one, each a `name` and its `checks` and `setup`, if any.                           |
-| `features`      | The features: each a `name`, its `stack`, the features it `needs` and its `checks` and `setup`, if any. |
+| `version`       | `6`, this page's format; each earlier version lacks the keys a later one adds. Required.                |
+| `stacks`        | The stacks, at least one, each a `name` and its `checks`, `setup` and `generated`, if any.              |
+| `features`      | The features: each a `name`, its `stack`, the features it `needs` and its `checks`, `setup` and `generated`, if any. |
 | `questions`     | The literals the answers replace, and the questions asked for them.                                     |
 | `template_only` | Paths only the template keeps, left out of every render.                                                |
 | `checks`        | The root's checks, run in every render first. Version 2.                                                |
 | `unsupported`   | The combinations the template cannot support, each its `stack` and `features`. Version 2.               |
 | `first_commit`  | The made project's first commit message, a string. Version 4. Optional.                                 |
 | `setup`         | The root's setup steps, printed first for the person to run once a project is made. Version 5.          |
+| `generated`     | The root's generated files, each a `path` and the `run` command that writes it. Version 6.              |
 
 The manifest is JSON data written as YAML, and read strictly (`docs/CONFIG.md`, rule 1): a tool
 may write JSON into `itos-template.yaml` and it reads the same, while what JSON cannot say is
@@ -78,7 +79,9 @@ what the check scans a render for ([Checks](#checks)); version 2 refuses it. Ver
 `first_commit`, the message of a made project's first commit ([The first
 commit](#the-first-commit)); version 3 refuses it. Version 5 adds `setup` (on the top, on a stack and
 on a feature), the steps `new` prints for the person to run ([Setup steps](#setup-steps)); version
-4 refuses it, an empty list too.
+4 refuses it, an empty list too. Version 6 adds `generated` (on the top, on a stack and on a
+feature), the files a command writes again once a render is written ([Generated
+files](#generated-files)); version 5 refuses it, an empty list too.
 
 ### Branches
 
@@ -312,6 +315,57 @@ Hangul fillers (U+115F, U+1160, U+3164, U+FFA0), the combining grapheme joiner U
 variation selectors among them. An emoji written with a variation selector (U+FE0F after a heart)
 or with joiners (U+200D between the people of a family) is refused with them: write it without
 the selector, which most terminals draw the same.
+
+### Generated files
+
+A file a tool writes, a lockfile above all, cannot be merged: two sibling features that each add a
+dependency each carry the lockfile their branch's install wrote, git's merge of the two conflicts in
+it, and no branch of the template can resolve that, since the siblings share none. From version 6,
+`generated` lists such files on the top, on each stack and on each feature: each a `path` in the
+render, written as a `template_only` path is, and the `run` command that writes it, a list of words,
+the program first, as a check is, run with no shell:
+
+```yaml
+version: 6
+stacks:
+  - name: ts
+features:
+  - name: react
+    stack: ts
+    generated:
+      - path: pnpm-lock.yaml
+        run: [pnpm, install, --lockfile-only]
+  - name: workers
+    stack: ts
+    generated:
+      - path: pnpm-lock.yaml
+        run: [pnpm, install, --lockfile-only]
+```
+
+A combination's entries are the root's, then its stack's, then its features', in the manifest's
+order. While the chosen branches merge, a conflict confined to the paths those entries list keeps
+the side already merged; a conflict in any other path is still a defect of the template, refused
+with exit 1 as before. Once the render is written, each entry's command runs in the render's top
+folder, in that order, on every render that lists it, a merge with no conflict included, and what
+it wrote is part of the made project's first commit. `check` runs them the same way, in each
+combination's temporary folder, before the combination's checks: each is shown in the report as a
+check is, and one that fails fails its combination, its checks not run. Each word has the literals
+replaced by the answers, as a check's words have.
+
+A command is the template's code and may need the network: `pnpm` asks its registry, so a render
+that lists one is not offline. `new` prints each command as it runs it, on standard output, or on
+the error output with `--json`, as it prints setup steps, so nothing of the template's runs
+unseen. A command that cannot start or exits other than 0 refuses the render with exit 1, naming
+the file and the command, and leaves no folder behind.
+
+A path may meet only one entry in a combination: one the root lists is listed nowhere else, one a
+stack lists is listed on none of its features, and two features of a stack list different paths.
+Two stacks may each list the same path, each with its own command. A manifest that lists one twice
+in a combination is refused, exit 2, naming the path.
+
+A manifest has no way to leave one combination out of the generated files, and needs none: an
+entry on a feature applies whenever that feature is chosen, and a combination a template cannot
+support is listed under `unsupported`.
 
 ### Paths only the template keeps
 
