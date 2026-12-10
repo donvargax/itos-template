@@ -98,6 +98,15 @@ type MergeConflict struct {
 	Paths  []string
 }
 
+// GenerateFailed is the command of a generated file, Path in the render, that
+// could not start or exited other than 0, and what it wrote: the template's
+// code failing, never the person's.
+type GenerateFailed struct {
+	Path    string
+	Command manifest.Words
+	Output  []byte
+}
+
 // HoldsRecord is a template holding File, the file a made project records
 // its render in.
 type HoldsRecord struct{ File string }
@@ -134,6 +143,7 @@ func (*NoManifest) templateError()      {}
 func (*ManifestInvalid) templateError() {}
 func (*NoBranch) templateError()        {}
 func (*MergeConflict) templateError()   {}
+func (*GenerateFailed) templateError()  {}
 func (*HoldsRecord) templateError()     {}
 func (*NoRelease) templateError()       {}
 func (*Incomplete) templateError()      {}
@@ -163,6 +173,9 @@ func (e *ManifestInvalid) Error() string {
 func (e *NoBranch) Error() string { return "no branch " + e.Branch }
 func (e *MergeConflict) Error() string {
 	return fmt.Sprintf("conflicts merging %s into %s in %s", e.Branch, strings.Join(e.Into, " + "), strings.Join(e.Paths, ", "))
+}
+func (e *GenerateFailed) Error() string {
+	return fmt.Sprintf("the command writing %s, %s, failed", e.Path, e.Command)
 }
 func (e *HoldsRecord) Error() string { return "the template holds " + e.File }
 func (e *NoRelease) Error() string   { return fmt.Sprintf("no release %+q", e.Version) }

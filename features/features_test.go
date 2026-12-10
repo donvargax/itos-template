@@ -75,6 +75,7 @@ func TestFeatures(t *testing.T) {
 	}
 	t.Cleanup(removeCallerPath)
 	t.Cleanup(removeTemplates)
+	t.Cleanup(removeLockgen)
 	root, err := moduleRoot()
 	if err != nil {
 		t.Fatal(err)

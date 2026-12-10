@@ -5,7 +5,9 @@
 // check runs in each render and the combinations the template cannot
 // support, from version 3 a check's long form, saying what it scans the
 // render for, from version 4 the message of a made project's first commit,
-// and from version 5 the setup steps new prints for the person to run.
+// from version 5 the setup steps new prints for the person to run, and
+// from version 6 the generated files, which a command writes again once a
+// render is written.
 // docs/manifest.md is its format, for template authors.
 //
 // A stack's branch is stack/<stack> and a feature's <stack>/<feature>, so the
@@ -14,7 +16,7 @@
 // a version that names them: version 1 refuses checks and unsupported, so a
 // manifest written for version 2 is never misread as one with no checks,
 // version 2 refuses a check's long form, version 3 first_commit, and
-// version 4 setup.
+// version 4 setup, and version 5 generated.
 package manifest
 
 import (
@@ -39,7 +41,7 @@ const File = "itos-template.yaml"
 
 // Version is the newest manifest version this itos-template reads; it
 // reads every one from 1.
-const Version = 5
+const Version = 6
 
 // Manifest is a template's itos-template.yaml.
 type Manifest struct {
@@ -55,6 +57,9 @@ type Manifest struct {
 	// the answers; nil leaves the message new gives. Version 4.
 	FirstCommit *string `yaml:"first_commit"`
 	Setup       []Step  `yaml:"setup,omitempty"` // the root's, version 5
+	// Generated are the root's generated files, written by their
+	// commands once a render is written. Version 6.
+	Generated []Generated `yaml:"generated,omitempty"`
 }
 
 // Check is a command check runs in a render: its words, the program first,
@@ -157,6 +162,8 @@ type Stack struct {
 	Name   string  `yaml:"name"`
 	Checks []Check `yaml:"checks"`          // version 2
 	Setup  []Step  `yaml:"setup,omitempty"` // version 5
+
+	Generated []Generated `yaml:"generated,omitempty"` // version 6
 }
 
 // Branch is the stack's branch, stack/<name>.
@@ -170,6 +177,8 @@ type Feature struct {
 	Needs  []string `yaml:"needs"`
 	Checks []Check  `yaml:"checks"`          // version 2
 	Setup  []Step   `yaml:"setup,omitempty"` // version 5
+
+	Generated []Generated `yaml:"generated,omitempty"` // version 6
 }
 
 // Branch is the feature's branch, <stack>/<name>.
@@ -227,6 +236,7 @@ func (m *Manifest) check() []string {
 	m.checkChecks(add)
 	m.checkFirstCommit(add)
 	m.checkSetup(add)
+	m.checkGenerated(add)
 	if len(m.Stacks) == 0 {
 		add("it lists no stack")
 	}

@@ -322,3 +322,44 @@ Feature: update brings a made project to a newer template release by a 3-way mer
     Then it exits with code 0
     And the path "fresh/docs/blue-fox.md" does not exist
     And "fresh" has staged changes to "release.txt" and ".itos-template.yaml" only, and nothing unstaged
+
+  # slice-23 (issue #14, after slice-22): a made project's generated files (new.feature's comment
+  # above ID-NEW-68) conflict on update as they do in a render, whenever the release and the
+  # project both changed what they are written from. update merges every other path as it does,
+  # keeps the project's side of each generated file the new release's manifest lists, then runs
+  # each one's command in the project, in a render's order, printing it as new does, and stages
+  # what it wrote with the merge; it still commits nothing (decision 37). A command that fails
+  # leaves the rest of the merge staged, the file as the project had it, and the record naming
+  # the new release, exit 1 naming the file and the command, for the person to run it and stage
+  # its file. The other conflicts are left as they are (ID-UPDATE-05's).
+  #
+  # The fixture is new.feature's "tangle" with generated deps, released as v1.0.0 and v1.1.0, its
+  # v1.1.0's go/b adding a dependency, deps/delta.txt (with deps.lock as lockgen would write it on
+  # go/b). The project in "locked" is made by new from v1.0.0 with the features a and b, and then
+  # adds a dependency of its own, deps/own.txt, deps.lock written again by lockgen, committed.
+  @ID-UPDATE-26 @slice-23
+  Scenario: update merges a release that changed a generated file's sources, runs its command and stages what it wrote
+    Given the template "tangle" with generated deps released as "v1.0.0" and "v1.1.0", whose v1.1.0's go/b adds deps/delta.txt
+    And a project in "locked" made by new from the release "v1.0.0" with stack "go", features "a" and "b", and a committed dependency deps/own.txt
+    And a saved snapshot of the HEAD of "locked"
+    When itos-template runs in "locked" with "update"
+    Then it exits with code 0
+    And the file "locked/deps.lock" contains "# written by lockgen", "alpha", "beta", "delta", "own"
+    And no text file of the project in "locked" contains "<<<<<<<"
+    And "locked" has staged changes to "deps/delta.txt", "deps.lock" and ".itos-template.yaml" only, and nothing unstaged
+    And the HEAD of "locked" is unchanged
+    And its standard output says "lockgen"
+
+  @ID-UPDATE-27 @slice-23
+  Scenario: a generated file's command that fails leaves the merge staged, the file as the project had it, with exit 1 naming both
+    Given the template "tangle" with generated deps released as "v1.0.0" and "v1.1.0", whose v1.1.0's go/b adds deps/delta.txt and whose v1.1.0's manifest writes deps.lock with "lockgen --fail"
+    And a project in "locked" made by new from the release "v1.0.0" with stack "go", features "a" and "b", and a committed dependency deps/own.txt
+    And a saved snapshot of the HEAD of "locked"
+    When itos-template runs in "locked" with "update"
+    Then it exits with code 1
+    And its error output says "deps.lock"
+    And its error output says "lockgen --fail"
+    And the file "locked/deps.lock" contains "own"
+    And the file "locked/deps.lock" does not contain "delta"
+    And "locked" has staged changes to "deps/delta.txt" and ".itos-template.yaml" only, and nothing unstaged
+    And the HEAD of "locked" is unchanged

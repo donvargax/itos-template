@@ -94,9 +94,10 @@ func (r *Repository) File(commit, name string) ([]byte, bool, error) {
 // Merge lays the tree of each commit after the first over the files of
 // those before it, a file both hold the same being one file; a file the
 // commit holds otherwise than the commits before it is a conflict, a
-// *port.Conflict naming every such file. The files come in path order, as
+// *port.Conflict naming every such file, unless it is one of generated, whose
+// file the commits before it hold stays. The files come in path order, as
 // git's are.
-func (r *Repository) Merge(commits []string) ([]port.File, error) {
+func (r *Repository) Merge(commits, generated []string) ([]port.File, error) {
 	if err := r.Fails["Merge"]; err != nil {
 		return nil, err
 	}
@@ -110,7 +111,9 @@ func (r *Repository) Merge(commits []string) ([]port.File, error) {
 		for _, p := range slices.Sorted(maps.Keys(tree)) {
 			f := file(p, tree[p])
 			if before, ok := merged[p]; ok && (before.Mode != f.Mode || string(before.Data) != string(f.Data)) {
-				conflicts = append(conflicts, p)
+				if !slices.Contains(generated, p) {
+					conflicts = append(conflicts, p)
+				}
 				continue
 			}
 			merged[p] = f
@@ -352,6 +355,10 @@ type Project struct {
 	Stages map[string][3]*port.File
 	// Merges counts the merges made.
 	Merges int
+	// Unstageable is why Stage fails, when it does.
+	Unstageable error
+	// Staged are the paths Stage was asked to stage, in order.
+	Staged []string
 	// Labels are the labels the last Merge was given.
 	Labels port.Labels
 }
@@ -371,6 +378,28 @@ func (p *Project) Committed(path string) ([]byte, bool, error) {
 	}
 	f, ok := p.Head[path]
 	return f.Data, ok, nil
+}
+
+// Stage stages each of paths Tree holds, which a command may have written
+// there, and gives every change Tree makes from Head, in path order.
+func (p *Project) Stage(paths []string) ([]port.Change, error) {
+	if p.Unstageable != nil {
+		return nil, p.Unstageable
+	}
+	p.Staged = append(p.Staged, paths...)
+	all := map[string]struct{}{}
+	for _, m := range []map[string]port.File{p.Head, p.Tree} {
+		for path := range m {
+			all[path] = struct{}{}
+		}
+	}
+	var changes []port.Change
+	for _, path := range slices.Sorted(maps.Keys(all)) {
+		if change, ok := changeOf(path, side(p.Head, path), side(p.Tree, path)); ok {
+			changes = append(changes, change)
+		}
+	}
+	return changes, nil
 }
 
 // Merge merges every path of base, Head and target: the side that changed

@@ -161,7 +161,7 @@ func clone(t *testing.T) *Repo {
 // A symbolic link waits for the idea template-special-files, and no
 // scenario yet reads a template's CRLF file (the idea outside-test-gaps).
 func TestMergeKeepsASymbolicLinkAndALinesEnding(t *testing.T) {
-	files, err := clone(t).Merge([]string{"stack/go"})
+	files, err := clone(t).Merge([]string{"stack/go"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestMergeNamesTheCommitThatConflicts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = r.Merge([]string{"main", "stack/go", "other"})
+	_, err = r.Merge([]string{"main", "stack/go", "other"}, nil)
 	var conflict *port.Conflict
 	if !errors.As(err, &conflict) || conflict.At != 2 || len(conflict.Paths) != 1 || conflict.Paths[0] != "README.md" {
 		t.Errorf("Merge = %v", err)
@@ -554,5 +554,86 @@ func TestReadBlobRefusesAnObjectNotABlob(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), `git cat-file wrote "0123 tree 3"`) {
 		t.Errorf("readBlob of a tree = %v", err)
+	}
+}
+
+// A conflict in a generated file keeps the side already merged: its file, or
+// its absence when that side has none, and the merge goes on; a conflict in
+// any other file stays a conflict, named alone. No scenario reaches a side
+// that deleted the file.
+func TestMergeKeepsTheMergedSideOfAGeneratedFileThatConflicts(t *testing.T) {
+	dir := template(t)
+	git(t, dir, "checkout", "-q", "main")
+	write(t, dir, "deps.lock", "base\n", 0o644)
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "lock")
+	git(t, dir, "checkout", "-q", "-b", "a", "main")
+	write(t, dir, "deps.lock", "a\n", 0o644)
+	write(t, dir, "notes.txt", "a\n", 0o644)
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "a")
+	git(t, dir, "checkout", "-q", "-b", "b", "main")
+	write(t, dir, "deps.lock", "b\n", 0o644)
+	write(t, dir, "notes.txt", "b\n", 0o644)
+	write(t, dir, "b.txt", "b\n", 0o644)
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-q", "-m", "b")
+	git(t, dir, "checkout", "-q", "-b", "gone", "main")
+	git(t, dir, "rm", "-q", "deps.lock")
+	git(t, dir, "commit", "-q", "-m", "gone")
+	git(t, dir, "checkout", "-q", "-f", "main")
+	r, err := Clone(dir, filepath.Join(t.TempDir(), "clone"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contents := func(commits ...string) map[string]string {
+		t.Helper()
+		files, err := r.Merge(commits, []string{"deps.lock", "notes.txt"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]string{}
+		for _, f := range files {
+			got[f.Path] = string(f.Data)
+		}
+		return got
+	}
+	if got := contents("a", "b"); got["deps.lock"] != "a\n" || got["notes.txt"] != "a\n" || got["b.txt"] != "b\n" {
+		t.Errorf("a then b: deps.lock %q, notes.txt %q, b.txt %q", got["deps.lock"], got["notes.txt"], got["b.txt"])
+	}
+	if got := contents("gone", "b"); got["deps.lock"] != "" || got["b.txt"] != "b\n" {
+		t.Errorf("gone then b: deps.lock %q", got["deps.lock"])
+	}
+	_, err = r.Merge([]string{"a", "b"}, []string{"deps.lock"})
+	var conflict *port.Conflict
+	if !errors.As(err, &conflict) || conflict.At != 1 || !slices.Equal(conflict.Paths, []string{"notes.txt"}) {
+		t.Errorf("a then b with only deps.lock generated: %v", err)
+	}
+}
+
+// keep's git commands that should not fail, failing, are internal errors,
+// which no scenario can make: a commit, a tree and a path git refuses, and a
+// temporary folder that cannot be made.
+func TestKeepFailsWhereGitDoes(t *testing.T) {
+	dir := template(t)
+	r, err := Clone(dir, filepath.Join(t.TempDir(), "clone"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := strings.TrimSpace(git(t, dir, "rev-parse", "main^{tree}"))
+	if _, err := r.keep(tree, "nosuchcommit", []string{"x"}); err == nil {
+		t.Error("keep of no commit gave no error")
+	}
+	if _, err := r.keep("nosuchtree", "main", []string{"README.md"}); err == nil {
+		t.Error("keep of no tree gave no error")
+	}
+	if _, err := r.keep(tree, "main", []string{"a\nb"}); err == nil {
+		t.Error("keep of a path git cannot read gave no error")
+	}
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, filepath.Join(dir, "nosuch"))
+	}
+	if _, err := r.keep(tree, "main", []string{"README.md"}); err == nil {
+		t.Error("keep with no temporary folder gave no error")
 	}
 }

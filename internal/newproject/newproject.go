@@ -17,6 +17,9 @@
 // decision 10) and committed as the project's first commit; a failure
 // while writing removes what was written.
 //
+// The commands of the template's generated files run once the render is
+// written, before its first commit, each told to running as it starts.
+//
 // The setup steps the template lists for the combination are printed after,
 // for the person to run, and never run here (decision 7, the running left
 // to the idea new-trust): a step is the template's code, and new does not
@@ -36,6 +39,7 @@ import (
 	"github.com/donvargax/itos-template/internal/disk"
 	"github.com/donvargax/itos-template/internal/git"
 	"github.com/donvargax/itos-template/internal/manifest"
+	"github.com/donvargax/itos-template/internal/program"
 	"github.com/donvargax/itos-template/internal/project"
 	"github.com/donvargax/itos-template/internal/tempdir"
 	"github.com/donvargax/itos-template/internal/template"
@@ -67,9 +71,11 @@ git clones the template by the name given; the record, the line new prints, --js
 
 The setup steps the manifest lists for the chosen branches, the root's, then the stack's, then the features', are printed after, one to a line and quoted for a POSIX shell, for you to run in the folder: new runs none of them. A template with no step prints none.
 
+The manifest's generated files (from version 6, a lockfile above all) are written again once the render is written: new runs the command each lists, in the made project's folder, printing it first, and what it wrote is part of the first commit. A command is the template's code and may need the network. A conflict in a generated file between the chosen branches keeps the side merged first.
+
 --json prints {"schema":1,"ok":true,"folder","template","release" (left out for the branch heads),"stack","features":[…],"answers":{…},"commits":{"<branch>":"<sha>"},"commit":"<sha>"}, or {"schema":1,"ok":false,"problems":[{"rule","message"}]}; the setup steps then go to the error output, so the object stays alone.
 
-Exit codes: 0 made; 1 refused: the folder has files in it, an incomplete release --ref names, a feature of another stack, a feature whose needed feature is not chosen, a combination the manifest lists as unsupported, branches that do not merge cleanly; 2 a usage or manifest error: a template named with a control character or one that prints as nothing, a --ref no release has, an unknown stack or feature, an answer missing (without a terminal) or not one its question takes; 3 git cannot reach the template, or cannot run; 70 an internal error.
+Exit codes: 0 made; 1 refused: the folder has files in it, an incomplete release --ref names, a feature of another stack, a feature whose needed feature is not chosen, a combination the manifest lists as unsupported, branches that do not merge cleanly, a generated file's command that fails; 2 a usage or manifest error: a template named with a control character or one that prints as nothing, a --ref no release has, an unknown stack or feature, an answer missing (without a terminal) or not one its question takes; 3 git cannot reach the template, or cannot run; 70 an internal error.
 
 Examples:
   itos-template new ../acme made --stack go --feature cli --answer name=blue-fox
@@ -90,7 +96,7 @@ func (c *CLI) Run(ui *cli.UI) int {
 		Answers:  answer.Given(c.Answer),
 		Defaults: c.Defaults,
 		Ref:      c.Ref,
-	}, ui.Asker(), credentialLeftOut(ui), noRelease(ui))
+	}, ui.Asker(), credentialLeftOut(ui), noRelease(ui), running(ui, c.JSON))
 	if err != nil {
 		return ui.Fail(err, c.JSON)
 	}
@@ -114,6 +120,19 @@ func credentialLeftOut(ui *cli.UI) func(recorded string) {
 func noRelease(ui *cli.UI) func(recorded string) {
 	return func(recorded string) {
 		ui.Line("the template " + recorded + " has no release, one version tagged <branch>/<version> on every branch its manifest lists: new rendered its branch heads, and the record names no release")
+	}
+}
+
+// running tells, for each command of a generated file new runs, which file it
+// writes and the command, as it runs it: on stdout, or on stderr with
+// --json, which keeps the object alone on stdout (docs/CLI.md, rule 29).
+func running(ui *cli.UI, withJSON bool) func(template.Command) {
+	out := ui.Stdout
+	if withJSON {
+		out = ui.Stderr
+	}
+	return func(c template.Command) {
+		_, _ = fmt.Fprintf(out, "writing %s with the template's command: %s\n", c.Path, c.Words.Shell())
 	}
 }
 
@@ -186,7 +205,7 @@ type Command struct {
 // template as given, is a bare repository in a temporary folder, removed
 // when new ends; the project is a repository of its own (git init), with no
 // remote and nothing of the clone's.
-func Handle(c Command, ask port.Asker, leftOut, heads func(recorded string)) (*project.Project, []manifest.Words, error) {
+func Handle(c Command, ask port.Asker, leftOut, heads func(recorded string), running func(template.Command)) (*project.Project, []manifest.Words, error) {
 	if err := template.CheckName(c.Template); err != nil {
 		return nil, nil, err
 	}
@@ -227,7 +246,7 @@ func Handle(c Command, ask port.Asker, leftOut, heads func(recorded string)) (*p
 	if err != nil {
 		return nil, nil, err
 	}
-	p, err := t.Render(combination, answers, folder, nil, w)
+	p, err := t.Render(combination, answers, folder, nil, w, &template.Generating{Run: program.Runner{Env: git.Environ()}, Running: running})
 	if err != nil {
 		return nil, nil, err
 	}

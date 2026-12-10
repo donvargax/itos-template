@@ -261,3 +261,32 @@ func TestMergeFileFailsOnAnObjectTheProjectLacks(t *testing.T) {
 		t.Errorf("mergeFile = %q, %v", oid, err)
 	}
 }
+
+// Stage adds the files a command wrote and names the changes the index then
+// makes from HEAD; a path the working tree lacks is left out. What fails
+// where git does, a folder in no repository, no scenario can make.
+func TestStageStagesWhatTheWorkingTreeHoldsAndNamesTheChanges(t *testing.T) {
+	p, dir := madeProject(t, map[string]string{"deps.lock": "old\n", "README.md": "# blue-fox\n"})
+	write(t, dir, "deps.lock", "new\n", 0o644)
+	write(t, dir, "extra.lock", "extra\n", 0o644)
+	changes, err := p.Stage([]string{"deps.lock", "extra.lock", "missing.lock"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []port.Change{{Path: "deps.lock", Kind: port.Modified}, {Path: "extra.lock", Kind: port.Added}}
+	if !slices.Equal(changes, want) {
+		t.Errorf("the changes are %v, not %v", changes, want)
+	}
+	if staged := strings.Fields(git(t, dir, "diff", "--cached", "--name-only")); !slices.Equal(staged, []string{"deps.lock", "extra.lock"}) {
+		t.Errorf("the index holds %v", staged)
+	}
+	elsewhere := OpenProject(t.TempDir(), t.TempDir())
+	elsewhere.top = elsewhere.dir
+	write(t, elsewhere.dir, "x.lock", "x\n", 0o644)
+	if _, err := elsewhere.Stage([]string{"x.lock"}); err == nil {
+		t.Error("Stage outside a repository gave no error")
+	}
+	if _, err := elsewhere.Stage(nil); err == nil {
+		t.Error("Stage of nothing outside a repository gave no error")
+	}
+}

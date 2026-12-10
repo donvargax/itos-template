@@ -955,3 +955,89 @@ Feature: new makes a project from a template
     When itos-template runs with git's commit.cleanup set to strip with "new {template} made --stack go --answer name=blue-fox --defaults"
     Then it exits with code 0
     And the first commit of "made" has the body line "# Notes"
+
+  # slice-22 (issue #14): a file a tool writes, a lockfile above all, cannot be merged. Two sibling
+  # features that each add a dependency each carry the lockfile their branch's install wrote, and
+  # git's merge of the two conflicts in it; no branch of the template can resolve that, since the
+  # two siblings share none. The person's call, 2026-12-07: itos-template writes the lockfile
+  # again at render. So the manifest, from version 6, lists generated files on the top (the root),
+  # on a stack or on a feature: each a path in the render and the command that writes it, a list of
+  # words run with no shell, the literals replaced, as a check is (decision 15). A combination's
+  # entries are the root's, then its stack's, then its features' in the manifest's order. While
+  # the chosen branches merge, a conflict confined to listed paths takes the side already merged;
+  # a conflict in any other path is still a defect of the template, refused as ID-NEW-21 refuses
+  # it. Once the render is written, each entry's command runs in its top folder, in that order, on
+  # every render that lists it, conflict or not, and what it wrote is part of the first commit. The
+  # command is the template's code and may need the network (pnpm asks its registry): new prints
+  # each command as it runs it, on stdout, or on stderr under --json as the setup steps are, so
+  # nothing of the template's runs unseen (decision 7). A command that cannot start or exits other
+  # than 0 refuses the render, naming the path and the command, and leaves nothing behind.
+  #
+  # A path may meet only one entry in a combination: one the root lists is listed nowhere else,
+  # one a stack lists is listed on none of its features, and two features of one stack list
+  # different paths. Two stacks may each list the same path, each with its own command.
+  #
+  # The fixture "tangle" (above) in the variant "with generated deps": its manifest of version 6,
+  # stack go listing the generated file deps.lock written by the command lockgen; stack/go adds
+  # deps/base.txt; go/a, go/b and go/c each add a dependency, deps/alpha.txt, deps/beta.txt and
+  # deps/gamma.txt, and each rewrites deps.lock as lockgen would on that branch, so any two of them
+  # conflict in deps.lock (go/a and go/c in notes.txt as well). lockgen is a program the steps put
+  # on the PATH on every system, Windows too: it writes deps.lock in the folder it runs in, the
+  # line "# written by lockgen" and then the name of each file in deps/, sorted, without its .txt;
+  # given --fail it writes nothing, says "lockgen failed" on stderr and exits 1.
+  @ID-NEW-68 @slice-22
+  Scenario: new renders two sibling features that each change a generated file, and commits what its command wrote
+    Given the template "tangle" with generated deps
+    When itos-template runs with "new {template} made --stack go --feature a --feature b --answer name=blue-fox"
+    Then it exits with code 0
+    And the file "made/deps.lock" contains "# written by lockgen"
+    And the file "made/deps.lock" contains "alpha"
+    And the file "made/deps.lock" contains "beta"
+    And no text file of the project in "made" contains "<<<<<<<"
+    And the folder "made" is a git repository with exactly 1 commit
+    And the working tree of "made" has no changes
+
+  @ID-NEW-69 @slice-22
+  Scenario: new runs a generated file's command on a render with no conflict too, and prints it
+    Given the template "tangle" with generated deps
+    When itos-template runs with "new {template} made --stack go --answer name=blue-fox"
+    Then it exits with code 0
+    And the file "made/deps.lock" contains "# written by lockgen"
+    And its standard output says "lockgen"
+
+  @ID-NEW-70 @slice-22
+  Scenario: a conflict outside the generated files is still refused with exit 1, naming the file, and nothing is written
+    Given the template "tangle" with generated deps
+    When itos-template runs with "new {template} made --stack go --feature a --feature c --answer name=blue-fox --json"
+    Then it exits with code 1
+    And its JSON output names the problem "merge-conflict"
+    And its error output says "notes.txt"
+    And its error output does not say "deps.lock"
+    And the path "made" does not exist
+
+  @ID-NEW-71 @slice-22
+  Scenario: a generated file's command that fails refuses the render with exit 1, naming the file and the command, and leaves nothing
+    Given the template "tangle" with generated deps written by "lockgen --fail"
+    When itos-template runs with "new {template} made --stack go --feature a --feature b --answer name=blue-fox --json"
+    Then it exits with code 1
+    And its JSON output names the problem "generate-failed"
+    And its error output says "deps.lock"
+    And its error output says "lockgen --fail"
+    And the path "made" does not exist
+
+  @ID-NEW-72 @slice-22
+  Scenario: new refuses a manifest of version 5 that lists generated files with exit 2, naming the key
+    Given the template "tangle" with generated deps, its manifest of version 5
+    When itos-template runs with "new {template} made --stack go --answer name=blue-fox"
+    Then it exits with code 2
+    And its error output says "generated"
+    And the path "made" does not exist
+
+  @ID-NEW-73 @slice-22
+  Scenario: new refuses a manifest whose root and stack both list one generated file with exit 2, naming it
+    Given the template "tangle" with generated deps, its root listing "deps.lock" too
+    When itos-template runs with "new {template} made --stack go --answer name=blue-fox"
+    Then it exits with code 2
+    And its error output says "generated"
+    And its error output says "deps.lock"
+    And the path "made" does not exist

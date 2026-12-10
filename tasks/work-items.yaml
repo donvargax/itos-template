@@ -1751,3 +1751,52 @@ items:
       group branch; the tag sync, and the items carrying it, still say the old name. Renaming the
       tag to branch touches the config and every item tagged sync, so it was left out of slice-21's
       feat.
+  - id: slice-22
+    title: "A manifest lists generated files: new and check keep one side of their conflict and run the command that writes them"
+    phase: 1
+    owner: donvargax
+    status: done
+    depends_on: []
+    kind: slice
+    tags: [new, check]
+  - id: slice-23
+    title: update merges everything but the generated files, then runs the command that writes them, the result staged
+    phase: 1
+    owner: donvargax
+    status: done
+    depends_on: [slice-22]
+    kind: slice
+    tags: [update]
+  - id: sync-generated
+    title: branch sync treats a manifest's generated files as update does
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      Issue #14 names it: a stack that adds a dependency after a feature branched off it conflicts
+      in the lockfile when branch sync merges it down. Waits on slice-22 and slice-23.
+    tags: [sync]
+  - id: adopt-generated
+    title: adopt compares a project with a baseline render whose generated files its command wrote
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      After slice-22, a baseline render keeps one side of a generated file and adopt would report
+      the lockfile as differing from the project. Decide whether adopt runs the command or leaves
+      generated paths out of its comparison.
+  - id: ignored-generated
+    title: A generated path that .gitignore ignores makes update fail
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      update stages what a generated command wrote with git add; git refuses a path .gitignore
+      ignores, so update exits 70. Seen in slice-23 (Project.Stage in internal/git/project.go).
+      Decide whether update skips ignored paths or says so as a refusal.

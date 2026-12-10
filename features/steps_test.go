@@ -43,6 +43,8 @@ type world struct {
 	snapshots map[string]map[string]entry // each folder's saved snapshot
 	trash     string                      // where the scenario moves what it takes out of the way
 
+	lockgen bool // lockgen is on the PATH of what the scenario runs
+
 	made  []string          // the folders of the projects the scenario made by new
 	heads map[string]string // each folder's saved HEAD and refs
 }
@@ -118,6 +120,7 @@ func initializeScenario(sc *godog.ScenarioContext, root, bin string) {
 	w.releaseCutSteps(sc)
 	w.adoptSteps(sc)
 	w.updateSteps(sc)
+	w.generatedSteps(sc)
 	w.branchSteps(sc)
 }
 
@@ -166,6 +169,10 @@ func (w *world) env() []string {
 		}
 		env = append(env, kv)
 	}
+	path := callerPath()
+	if w.lockgen {
+		path = lockgenDir + string(os.PathListSeparator) + path
+	}
 	return append(env,
 		"GIT_CONFIG_GLOBAL="+globalConfig,
 		"GIT_CONFIG_NOSYSTEM=1",
@@ -173,7 +180,7 @@ func (w *world) env() []string {
 		"GIT_AUTHOR_EMAIL=features@localhost",
 		"GIT_COMMITTER_NAME=itos-template features",
 		"GIT_COMMITTER_EMAIL=features@localhost",
-		"PATH="+callerPath(),
+		"PATH="+path,
 	)
 }
 

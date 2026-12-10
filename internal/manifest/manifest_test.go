@@ -242,7 +242,7 @@ func TestParseRefusesADefaultPRECISRefuses(t *testing.T) {
 func TestParseRefuses(t *testing.T) {
 	cases := map[string]string{
 		"an unknown key":                "version: 5\nstacks: [{name: go}]\nhooks: []\n",
-		"a later version":               "version: 6\nstacks: [{name: go}]\n",
+		"a later version":               "version: 7\nstacks: [{name: go}]\n",
 		"setup in version 4":            "version: 4\nstacks: [{name: go}]\nsetup: [[go, mod, download]]\n",
 		"empty setup in version 1":      "version: 1\nstacks: [{name: go, setup: []}]\n",
 		"a setup step as one string":    "version: 5\nstacks: [{name: go}]\nsetup: [go mod download]\n",

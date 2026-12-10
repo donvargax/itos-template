@@ -194,6 +194,11 @@ type Folder struct {
 type Writer struct {
 	Disk port.Disk
 	Git  port.Committer
+	// Generate, when it is set, runs once the files are written and before
+	// they are committed, in the project's folder, and what it writes is
+	// part of the first commit. A failure removes what was written and is
+	// Write's own.
+	Generate func(folder string) error
 }
 
 // Look is the folder at path, refused unless it is missing or empty: a
@@ -244,6 +249,12 @@ func (w Writer) Write(into Folder, files []port.File, record Record, message str
 	if err := w.Disk.Write(into.Path, files); err != nil {
 		w.Disk.Clear(into.Path, into.New)
 		return nil, err
+	}
+	if w.Generate != nil {
+		if err := w.Generate(into.Path); err != nil {
+			w.Disk.Clear(into.Path, into.New)
+			return nil, err
+		}
 	}
 	if message == "" {
 		message = p.commitMessage()

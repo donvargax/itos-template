@@ -373,3 +373,27 @@ Feature: check renders every combination a template allows and runs its checks
     Then it exits with code 2
     And its error output says "template"
     And its error output says "U+0009"
+
+  # slice-22 (issue #14): check renders as new does (new.feature's comment above ID-NEW-68), so a
+  # combination of sibling features that each change a generated file renders, its command run in
+  # the render before the checks, and its checks judge what the command wrote. The command is
+  # shown in the combination's report as a check is, before the checks, and one that fails fails
+  # the combination as a failed check does, its checks not run; the other combinations are still
+  # checked. The fixture is new.feature's "tangle" with generated deps, whose go/a and go/c
+  # still conflict in notes.txt, so check exits 1 for go + a + c alone.
+  @ID-CHECK-29 @slice-22
+  Scenario: check renders sibling features that each change a generated file, running its command first
+    Given the template "tangle" with generated deps
+    When itos-template runs with "check {template} --answer name=blue-fox"
+    Then it exits with code 1
+    And its report says "go + a + b" passed
+    And its report says "go + b + c" passed
+    And its report shows the checks of "go + a + b" in order: "lockgen"
+
+  @ID-CHECK-30 @slice-22
+  Scenario: a generated file's command that fails fails its combination with exit 1, the others still checked
+    Given the template "tangle" with generated deps, its feature "b" listing "b.lock" written by "lockgen --fail"
+    When itos-template runs with "check {template} --answer name=blue-fox"
+    Then it exits with code 1
+    And its report says "go + a + b" failed at "lockgen --fail"
+    And its report says "go + a" passed

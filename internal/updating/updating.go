@@ -39,6 +39,7 @@ import (
 type Start struct {
 	Record project.Record
 	file   []byte
+	top    string // the project's top folder
 }
 
 // Open looks at the project p was opened in, and reads its record, before
@@ -84,7 +85,7 @@ func Open(p port.Project, answers answer.Given) (*Start, error) {
 	if len(answered) > 0 {
 		return nil, errors.Join(answered...)
 	}
-	return &Start{Record: r, file: data}, nil
+	return &Start{Record: r, file: data, top: state.Top}, nil
 }
 
 // Target has t render the release the update brings s's project to: the
@@ -159,6 +160,27 @@ func (s *Start) Current() *Update {
 	return &Update{From: r, To: r, Changed: []port.Change{}, Conflicts: []port.Unmerged{}}
 }
 
+// Generating is how an update writes the generated files of the target's
+// manifest again (manifest.Generated): Commands, the commands of the files
+// the target lists for the project's combination, run with Run, Running told
+// of each before it runs. The zero value writes none.
+type Generating struct {
+	Commands []template.Command
+	Run      port.Runner
+	Running  func(template.Command)
+}
+
+// without is files less those at paths.
+func without(files []port.File, paths []string) []port.File {
+	kept := make([]port.File, 0, len(files))
+	for _, f := range files {
+		if !slices.Contains(paths, f.Path) {
+			kept = append(kept, f)
+		}
+	}
+	return kept
+}
+
 // Merge merges into the project p, as Open found it in s, the change from
 // base, the render its record names, to target, the target release's
 // render, whose record is next: the record is merged too, HEAD's the base,
@@ -168,8 +190,22 @@ func (s *Start) Current() *Update {
 // or its absence; next keeps the record's list. A conflict's markers name
 // each render as label does, root the template's root branch. A merge that
 // leaves conflicts is a *Conflicted, the Update returned with it.
-func (s *Start) Merge(p port.Project, base, target []port.File, next project.Record, root string) (*Update, error) {
-	base, target = s.Record.Keep(base), s.Record.Keep(target)
+//
+// Each generated file g's commands write is left out of both renders too, so
+// the merge keeps the project's side of it, however the release and the
+// project changed what it is written from. When the merge leaves no
+// conflict, g's commands then run in the project's top folder, in order, and
+// what they wrote is staged with the merge and counted among its changes;
+// one that fails is a *template.GenerateFailed, the Update returned with it,
+// the rest of the merge staged and the file as the project had it. A merge
+// that left conflicts runs none: the files a command reads are not yet
+// the ones the person means.
+func (s *Start) Merge(p port.Project, base, target []port.File, next project.Record, root string, g Generating) (*Update, error) {
+	var generated []string
+	for _, c := range g.Commands {
+		generated = append(generated, c.Path)
+	}
+	base, target = without(s.Record.Keep(base), generated), without(s.Record.Keep(target), generated)
 	next.Declined = s.Record.Declined
 	file, err := next.File()
 	if err != nil {
@@ -194,6 +230,15 @@ func (s *Start) Merge(p port.Project, base, target []port.File, next project.Rec
 			paths[i] = c.Path
 		}
 		return u, &Conflicted{Release: next.Release, Paths: paths}
+	}
+	if len(g.Commands) == 0 {
+		return u, nil
+	}
+	if err := template.Generate(s.top, g.Commands, g.Run, g.Running); err != nil {
+		return u, err
+	}
+	if u.Changed, err = p.Stage(generated); err != nil {
+		return u, err
 	}
 	return u, nil
 }

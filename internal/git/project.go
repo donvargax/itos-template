@@ -72,6 +72,26 @@ func (p *Project) Committed(path string) ([]byte, bool, error) {
 	return data, err == nil, err
 }
 
+// Stage stages each of paths the working tree holds, as port.Project says.
+func (p *Project) Stage(paths []string) ([]port.Change, error) {
+	var held []string
+	for _, path := range paths {
+		if _, err := os.Lstat(filepath.Join(p.top, filepath.FromSlash(path))); err == nil {
+			held = append(held, path)
+		}
+	}
+	if len(held) > 0 {
+		if _, err := run(p.top, append([]string{"add", "--"}, held...)...); err != nil {
+			return nil, err
+		}
+	}
+	tree, err := run(p.top, "write-tree")
+	if err != nil {
+		return nil, err
+	}
+	return p.changes(strings.TrimSpace(string(tree)))
+}
+
 // CanMerge is nil when the git itos-template runs can merge as Merge
 // does (Supports).
 func (p *Project) CanMerge() error { return Supports() }
