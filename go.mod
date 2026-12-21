@@ -8,7 +8,7 @@ require (
 	github.com/alecthomas/kong v1.16.1
 	github.com/cucumber/godog v0.16.0
 	go.yaml.in/yaml/v4 v4.0.0
-	golang.org/x/mod v0.43.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/term v0.49.0
 	golang.org/x/text v0.44.0
 	pgregory.net/rapid v1.3.0
