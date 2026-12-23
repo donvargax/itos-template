@@ -1822,8 +1822,8 @@ items:
   - id: bug-12
     title: release with an empty version argument chooses one instead of refusing it
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: bug
     why: >
