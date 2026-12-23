@@ -1807,3 +1807,15 @@ items:
     status: done
     depends_on: [slice-14]
     kind: slice
+  - id: release-manifest-changes
+    title: release counts a change to the manifest that reaches made projects
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      With no version, release counts nothing for a commit touching only the manifest and
+      template_only paths, since no render carries the manifest. A change to its questions, setup
+      steps or first commit message does reach made projects, so it waits for another change before
+      it is released.
