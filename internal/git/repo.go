@@ -209,6 +209,34 @@ func (r *Repo) IsAncestor(commit, of string) (bool, error) {
 	return err == nil, err
 }
 
+// History is the commits of head and not of without, read by one git log.
+// Each record is \x01, the message, \x02 and, ended by NUL with -z, the
+// paths, a newline before the first. A merge's paths are those of git's
+// combined diff, the files it holds as no parent does, so what a merged
+// branch brought is counted on its own commits alone.
+func (r *Repo) History(head string, without []string) ([]port.Commit, error) {
+	args := []string{"log", "-z", "--no-show-signature", "--root", "--no-renames", "--diff-merges=dense-combined", "--name-only", "--format=%x01%B%x02", head}
+	for _, c := range without {
+		args = append(args, "^"+c)
+	}
+	out, err := run(r.dir, append(args, "--")...)
+	if err != nil {
+		return nil, err
+	}
+	var commits []port.Commit
+	for _, record := range strings.Split(string(out), "\x01")[1:] {
+		message, rest, _ := strings.Cut(record, "\x02")
+		c := port.Commit{Message: message}
+		for _, path := range strings.Split(rest, "\x00") {
+			if path = strings.TrimPrefix(path, "\n"); path != "" {
+				c.Paths = append(c.Paths, path)
+			}
+		}
+		commits = append(commits, c)
+	}
+	return commits, nil
+}
+
 // files are every file of tree, in git's order, each with its contents but
 // a submodule's, which the clone does not hold.
 func (r *Repo) files(tree string) ([]port.File, error) {

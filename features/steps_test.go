@@ -47,6 +47,8 @@ type world struct {
 
 	made  []string          // the folders of the projects the scenario made by new
 	heads map[string]string // each folder's saved HEAD and refs
+
+	tagsAfterGiven string // the tags left by the release a Given ran
 }
 
 func initializeScenario(sc *godog.ScenarioContext, root, bin string) {

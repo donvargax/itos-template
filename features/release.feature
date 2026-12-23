@@ -215,3 +215,84 @@ Feature: release tags every branch of a template with one version once check pas
     Then it exits with code 2
     And its error output says "no default branch"
     And "tpl" has no tag ending "/v1.0.0"
+
+  # Issue #24, approved 2026-12-23. A workflow can omit the version. A
+  # project can update only to a version shared by all the listed branches.
+  # Count each branch's changes since its own tag of the newest stable
+  # complete release (decision 36). With no release, count from the start
+  # and bump from v0.0.0, as release-version does. Use the same commit
+  # types and breaking markers (internal/release) and semver as above.
+  # Ignore changes confined to template_only before comparing bumps.
+  # A breaking change before v1 bumps the minor. Only an explicit version
+  # can promote a v0 template to v1. The explicit cases above still stand.
+  @ID-RELEASE-18 @slice-24
+  Scenario: a feature on one branch wins over a fix and a template-only breaking change
+    Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
+    And in "tpl" a published commit "ci!: replace the template workflow" changes ".github/workflows/template.yml" on "main"
+    And in "tpl" a published commit "fix: correct the example" changes "example.txt" on "stack/go"
+    And in "tpl" a published commit "feat: add a guide" changes "guide.md" on "go/cli"
+    When itos-template runs in the folder "tpl" with "release --answer name=blue-fox --defaults"
+    Then it exits with code 0
+    And its standard output explains why "go/cli" calls for a "minor" bump to "v1.3.0"
+    And in "tpl" every branch the template lists carries the annotated tag "<branch>/v1.3.0" at its head, its message naming "v1.3.0"
+
+  @ID-RELEASE-19 @slice-24
+  Scenario Outline: a change carried into a project earns at least a patch
+    Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
+    And in "tpl" a published commit "<message>" changes "<path>" on "main"
+    When itos-template runs in the folder "tpl" with "release --answer name=blue-fox --defaults --json"
+    Then it exits with code 0
+    And its release JSON is ok, version "v1.2.4", with a tag for each branch the template lists at its head
+
+    Examples:
+      | message                  | path                      |
+      | docs: explain the build  | build.md                  |
+      | ci: run the build        | .github/workflows/ci.yml  |
+      | fix: correct the example | example.txt               |
+
+  @ID-RELEASE-20 @slice-24
+  Scenario Outline: a breaking change bumps the minor before v1 and the major from v1 on
+    Given itos-template ran in the folder "tpl" with "release <last> --answer name=blue-fox --defaults"
+    And in "tpl" a published commit "feat!: change the layout" changes "layout.txt" on "stack/go"
+    When itos-template runs in the folder "tpl" with "release --answer name=blue-fox --defaults"
+    Then it exits with code 0
+    And in "tpl" every branch the template lists carries the annotated tag "<branch>/<next>" at its head, its message naming "<next>"
+
+    Examples:
+      | last   | next   |
+      | v0.2.3 | v0.3.0 |
+      | v1.2.3 | v2.0.0 |
+
+  @ID-RELEASE-21 @slice-24
+  Scenario: a feature confined to template_only makes no release
+    Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
+    And in "tpl" a published commit "feat: build the template" changes ".github/workflows/template.yml" on "main"
+    When itos-template runs in the folder "tpl" with "release --answer name=blue-fox --defaults"
+    Then it exits with code 0
+    And its standard output says "nothing to release"
+    And the tags in "tpl" are unchanged
+
+  @ID-RELEASE-22 @slice-24
+  Scenario: running release again at the same heads makes no further tags
+    Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
+    When itos-template runs in the folder "tpl" with "release --answer name=blue-fox --defaults --json"
+    Then it exits with code 0
+    And its release JSON is ok with no version, tags or push
+    And the tags in "tpl" are unchanged
+
+  @ID-RELEASE-23 @slice-24
+  Scenario: the first release counts a feature on a branch held only at origin
+    Given in "tpl" a published commit "feat: add a guide" changes "guide.md" on "go/cli"
+    And a clone "ci" of the template, only its default branch local
+    When itos-template runs in the folder "ci" with "release --answer name=blue-fox --defaults"
+    Then it exits with code 0
+    And in "ci" the tag "go/cli/v0.1.0" is annotated and names the commit of origin's "go/cli"
+
+  # bug-12: with the version optional, release "$VERSION" with VERSION empty
+  # chose one and tagged it. Only an argument left out chooses a version.
+  @ID-RELEASE-24 @bug-12
+  Scenario: a version argument that is empty is a usage error, never a version to choose
+    When itos-template releases in the folder "tpl" an empty version with "--answer name=blue-fox --defaults"
+    Then it exits with code 2
+    And its error output says "is not one a release is cut as"
+    And "tpl" has no tag ending ""

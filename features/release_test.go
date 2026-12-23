@@ -4,7 +4,7 @@
 // makes, read from git, never from what release says; the tags pushed to an
 // origin of the scenario's own; and release's --json object.
 //
-// A pushed tag would reach every later scenario through the fixture
+// A pushed commit or tag would reach every later scenario through the fixture
 // template, which the run builds once and shares (templates_test.go), and
 // change the release new renders by default there. So a push first gives
 // the clone an origin of its own, a mirror of the fixture in the scratch
@@ -38,6 +38,11 @@ func (w *world) releaseCutSteps(sc *godog.ScenarioContext) {
 	sc.Step(`^in "([^"]*)" an uncommitted change to "([^"]*)" and an untracked file "([^"]*)"$`, w.uncommittedChange)
 	sc.Step(`^itos-template ran in the folder "([^"]*)" with "([^"]*)"$`, w.ranInFolder)
 	sc.Step(`^the tags of "([^"]*)" pushed to its origin$`, w.pushTags)
+	sc.Step(`^in "([^"]*)" a published commit "([^"]*)" changes "([^"]*)" on "([^"]*)"$`, w.publishedCommit)
+	sc.Step(`^its standard output explains why "([^"]*)" calls for a "([^"]*)" bump to "([^"]*)"$`, w.explainsBump)
+	sc.Step(`^itos-template releases in the folder "([^"]*)" an empty version with "([^"]*)"$`, w.releaseEmptyVersion)
+	sc.Step(`^the tags in "([^"]*)" are unchanged$`, w.tagsUnchanged)
+	sc.Step(`^its release JSON is ok with no version, tags or push$`, w.releaseJSONNothing)
 
 	sc.Step(`^in "([^"]*)" every branch the template lists carries the annotated tag "([^"]*)" at its head, its message naming "([^"]*)"$`, w.everyBranchTagged)
 	sc.Step(`^in "([^"]*)" the tag "([^"]*)" is annotated and names the commit of origin's "([^"]*)"$`, w.tagNamesOriginsHead)
@@ -256,7 +261,103 @@ func (w *world) ranInFolder(dir, args string) error {
 	if err := w.run(w.path(dir), w.bin, fields...); err != nil {
 		return err
 	}
-	return w.exitsWith(0)
+	if err := w.exitsWith(0); err != nil {
+		return err
+	}
+	objects, err := w.tagObjects(w.path(dir))
+	w.tagsAfterGiven = objects
+	return err
+}
+
+// releaseEmptyVersion runs release in the folder dir with a version argument
+// that is there and empty, as "$VERSION" passes an unset variable, then args.
+func (w *world) releaseEmptyVersion(dir, args string) error {
+	return w.run(w.path(dir), w.bin, append([]string{"release", ""}, strings.Fields(args)...)...)
+}
+
+// tagObjects is each tag of the repository repo and the object it names, so
+// a tag made, removed or made again shows as a difference.
+func (w *world) tagObjects(repo string) (string, error) {
+	return w.gitOut(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tags/")
+}
+
+// tagsUnchanged is whether the clone dir holds the tags it held after the
+// release the scenario's Given ran, and no others.
+func (w *world) tagsUnchanged(dir string) error {
+	if w.tagsAfterGiven == "" {
+		return errors.New("no release ran before this one in the scenario")
+	}
+	got, err := w.tagObjects(w.path(dir))
+	if err != nil {
+		return err
+	}
+	if got != w.tagsAfterGiven {
+		return fmt.Errorf("the tags of %s changed from\n%s\nto\n%s\n%s", dir, w.tagsAfterGiven, got, w.report())
+	}
+	return nil
+}
+
+// explainsBump is whether one line of standard output names the branch, the
+// bump it calls for and the version that makes.
+func (w *world) explainsBump(branch, bump, version string) error {
+	for _, line := range outputLines(w.stdout) {
+		if strings.Contains(line, branch) && strings.Contains(line, bump) && strings.Contains(line, version) {
+			return nil
+		}
+	}
+	return fmt.Errorf("no line of standard output names %s, %s and %s\n%s", branch, bump, version, w.report())
+}
+
+// releaseJSONNothing is whether release's object is ok and names no version,
+// tag, push or problem.
+func (w *world) releaseJSONNothing() error {
+	r, err := w.releaseJSON()
+	if err != nil {
+		return err
+	}
+	if !*r.OK || r.Version != "" || len(r.Tags) > 0 || len(r.Push) > 0 || len(r.Problems) > 0 {
+		return fmt.Errorf("the release object is not ok with no version, tags, push or problem\n%s", w.report())
+	}
+	return nil
+}
+
+// publishedCommit commits, in the clone dir, a change to path on the local
+// branch with message, and pushes the branch to an origin of the clone's own
+// (privateOrigin), leaving the checkout on the branch it was on.
+func (w *world) publishedCommit(dir, message, path, branch string) error {
+	if err := w.privateOrigin(dir); err != nil {
+		return err
+	}
+	repo := w.path(dir)
+	current, err := w.gitOut(repo, "symbolic-ref", "--short", "HEAD")
+	if err != nil {
+		return err
+	}
+	if err := w.gitIn(repo, "checkout", "-q", branch); err != nil {
+		return err
+	}
+	file := filepath.Join(repo, filepath.FromSlash(path))
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	data, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.WriteFile(file, append(data, "# changed\n"...), 0o644); err != nil {
+		return err
+	}
+	for _, args := range [][]string{
+		{"add", "--", path},
+		{"commit", "-q", "-m", message},
+		{"push", "-q", "origin", branch},
+		{"checkout", "-q", current},
+	} {
+		if err := w.gitIn(repo, args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // reportChecksNone is whether release wrote no report at all: check never
@@ -270,27 +371,35 @@ func (w *world) reportChecksNone() error {
 
 // The push.
 
-// pushTags gives the clone dir an origin of its own, a mirror of the
-// scenario's template in the scratch folder, and pushes every tag of the
-// clone there in one atomic push; the mirror is the scenario's template
-// from then on, so {template} names it.
-func (w *world) pushTags(dir string) error {
+// privateOrigin gives the clone dir an origin of its own, a mirror of the
+// scenario's template in the scratch folder, unless it has one already; the
+// mirror is the scenario's template from then on, so {template} names it and
+// a later clone reads what was published.
+func (w *world) privateOrigin(dir string) error {
 	if w.templateDir == "" {
 		return errors.New("no template in this scenario")
 	}
 	origin := w.path(dir + "-origin.git")
+	if w.templateDir == origin {
+		return nil
+	}
 	if err := w.git("clone", "-q", "--mirror", "--", w.template, origin); err != nil {
 		return err
 	}
-	repo := w.path(dir)
-	if err := w.gitIn(repo, "remote", "set-url", "origin", filepath.ToSlash(origin)); err != nil {
-		return err
-	}
-	if err := w.gitIn(repo, "push", "-q", "--atomic", "origin", "--tags"); err != nil {
+	if err := w.gitIn(w.path(dir), "remote", "set-url", "origin", filepath.ToSlash(origin)); err != nil {
 		return err
 	}
 	w.templateDir, w.template = origin, filepath.ToSlash(origin)
 	return nil
+}
+
+// pushTags pushes every tag of the clone dir to an origin of its own
+// (privateOrigin) in one atomic push.
+func (w *world) pushTags(dir string) error {
+	if err := w.privateOrigin(dir); err != nil {
+		return err
+	}
+	return w.gitIn(w.path(dir), "push", "-q", "--atomic", "origin", "--tags")
 }
 
 // newRendersAfterPush pushes the clone dir's tags to an origin of its own

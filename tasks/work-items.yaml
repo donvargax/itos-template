@@ -1800,3 +1800,29 @@ items:
       update stages what a generated command wrote with git add; git refuses a path .gitignore
       ignores, so update exits 70. Seen in slice-23 (Project.Stage in internal/git/project.go).
       Decide whether update skips ignored paths or says so as a refusal.
+  - id: slice-24
+    title: release picks one version across the template's branches when none is given
+    phase: 1
+    owner: donvargax
+    status: done
+    depends_on: [slice-14]
+    kind: slice
+  - id: release-manifest-changes
+    title: release counts a change to the manifest that reaches made projects
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      With no version, release counts nothing for a commit touching only the manifest and
+      template_only paths, since no render carries the manifest. A change to its questions, setup
+      steps or first commit message does reach made projects, so it waits for another change before
+      it is released.
+  - id: bug-12
+    title: release with an empty version argument chooses one instead of refusing it
+    phase: 1
+    owner: donvargax
+    status: done
+    depends_on: []
+    kind: bug

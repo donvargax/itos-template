@@ -188,3 +188,43 @@ func TestRepositoryMergeKeepsTheMergedSideOfAGeneratedFileOnly(t *testing.T) {
 		t.Errorf("Merge = %v, %v", files, err)
 	}
 }
+
+// A history is read newest first, a tag's up to where it was cut, and a
+// commit that is none is refused, as git refuses it.
+func TestRepositoryReadsAHistoryAsGitDoes(t *testing.T) {
+	a, b := port.Commit{Message: "a"}, port.Commit{Message: "b"}
+	r := &Repository{
+		Branches: map[string]fstest.MapFS{"main": {}},
+		Tagged:   map[string]Tag{"main/v1": {Tree: fstest.MapFS{}, On: "main", At: 1}},
+		Logs:     map[string][]port.Commit{"main": {a, b}},
+	}
+	for _, c := range []struct {
+		head    string
+		without []string
+		want    []string
+	}{
+		{"commit of main", nil, []string{"b", "a"}},
+		{"commit of main", []string{"tag main/v1"}, []string{"b"}},
+		{"tag main/v1", nil, []string{"a"}},
+	} {
+		commits, err := r.History(c.head, c.without)
+		var got []string
+		for _, commit := range commits {
+			got = append(got, commit.Message)
+		}
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("History(%s, %v) = %v, %v", c.head, c.without, got, err)
+		}
+	}
+	if _, err := r.History("commit of nosuch", nil); err == nil {
+		t.Error("the history of no commit is read")
+	}
+	if _, err := r.History("commit of main", []string{"commit of nosuch"}); err == nil {
+		t.Error("the history without no commit is read")
+	}
+	broken := errors.New("broke")
+	r.Fails = map[string]error{"History": broken}
+	if _, err := r.History("commit of main", nil); !errors.Is(err, broken) {
+		t.Errorf("a failing History gives %v", err)
+	}
+}
