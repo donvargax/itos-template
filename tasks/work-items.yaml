@@ -1804,9 +1804,6 @@ items:
     title: release picks one version across the template's branches when none is given
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: [slice-14]
     kind: slice
-    why: >
-      Issue #24. A workflow can release a template after its checks pass without a person comparing
-      the changes on every branch. A project can update only to a version all the branches carry.
