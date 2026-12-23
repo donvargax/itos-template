@@ -33,7 +33,11 @@ type Repository struct {
 	Branches map[string]fstest.MapFS
 	Tagged   map[string]Tag   // each tag by its name
 	NoTags   error            // why the tags cannot be read, when they cannot
-	Fails    map[string]error // by method: Commit, Merge
+	Fails    map[string]error // by method: Commit, Merge, History
+
+	// Logs are each branch's commits, oldest first, a commit of its own
+	// being told from another by its message.
+	Logs map[string][]port.Commit
 }
 
 // Tag is a tag of a Repository: the tree of the commit it names, and the
@@ -41,6 +45,7 @@ type Repository struct {
 type Tag struct {
 	Tree fstest.MapFS
 	On   string
+	At   int // how many of On's Logs its history holds
 }
 
 var _ port.Repository = (*Repository)(nil)
@@ -156,6 +161,46 @@ func (r *Repository) IsAncestor(commit, of string) (bool, error) {
 	name, ok := strings.CutPrefix(commit, "tag ")
 	tag, tagged := r.Tagged[name]
 	return ok && tagged && tag.On != "" && "commit of "+tag.On == of, nil
+}
+
+// History is the branch head's Logs, or a tag's part of its branch's, newest
+// first, but the commits without hold; a commit that is none is an error, as
+// git's.
+func (r *Repository) History(head string, without []string) ([]port.Commit, error) {
+	if err := r.Fails["History"]; err != nil {
+		return nil, err
+	}
+	logged := func(commit string) ([]port.Commit, error) {
+		if _, err := r.tree(commit); err != nil {
+			return nil, err
+		}
+		if name, ok := strings.CutPrefix(commit, "tag "); ok {
+			tag := r.Tagged[name]
+			return r.Logs[tag.On][:tag.At], nil
+		}
+		return r.Logs[strings.TrimPrefix(commit, "commit of ")], nil
+	}
+	held := map[string]bool{}
+	for _, commit := range without {
+		commits, err := logged(commit)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range commits {
+			held[c.Message] = true
+		}
+	}
+	commits, err := logged(head)
+	if err != nil {
+		return nil, err
+	}
+	var history []port.Commit
+	for _, c := range slices.Backward(commits) {
+		if !held[c.Message] {
+			history = append(history, c)
+		}
+	}
+	return history, nil
 }
 
 // file is the port's file of a tree's: a mode of 0 is a plain file's.

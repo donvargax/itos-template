@@ -24,6 +24,7 @@ prints the `git push --atomic origin …` that publishes the tags, for you to ru
 
 ```sh
 itos-template release v1.2.0 --answer name=blue-fox --defaults
+itos-template release --answer name=blue-fox --defaults   # the version the commits call for
 ```
 
 `itos-template adopt` links a project made before the template to the release it matches, writing

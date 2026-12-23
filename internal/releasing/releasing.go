@@ -3,6 +3,9 @@
 // branch the template's manifest lists, the root included, at the commits
 // check reads of them and only once check passes over every combination.
 //
+// A release given no version chooses one (choose.go): the largest bump any
+// branch's commits since the newest release call for, or none at all.
+//
 // It reaches the template's own repository, where the tags are made, only
 // through a port.Tagger, and reads the template, copied from it as check
 // copies the repository it runs in, through package template: its branch
@@ -36,7 +39,7 @@ import (
 	"github.com/donvargax/itos-template/internal/template/port"
 )
 
-// Here is the repository a release of version is cut in, looked at: its
+// Here is the repository a release of version, "" for one to choose, is cut in, looked at: its
 // top, which the template is copied from, and its root, the branch origin's
 // HEAD names, which the copy's HEAD names.
 type Here struct {
@@ -46,13 +49,13 @@ type Here struct {
 	repo    port.Tagger
 }
 
-// Open judges version, refusing one that is not vX.Y.Z with an optional
+// Open judges version, "" being none given, refusing one that is not vX.Y.Z with an optional
 // pre-release (*BadVersion), then looks at the repository r was opened in,
 // refusing a folder in no repository (*NotRepository), a repository with no
 // origin (*NoOrigin) and one whose origin names no default branch
 // (*NoDefaultBranch), before anything of it is read.
 func Open(r port.Tagger, version string) (*Here, error) {
-	if !template.Cuttable(version) {
+	if version != "" && !template.Cuttable(version) {
 		return nil, &BadVersion{Version: version}
 	}
 	top, err := r.Top()
@@ -85,13 +88,23 @@ type Tag struct {
 	Commit string `json:"commit"`
 }
 
-// Plan is a release about to be cut: each tag it makes, in the order of the
-// branches the manifest lists.
+// Plan is a release about to be cut: its version, the choice of it when
+// none was given, and each tag it makes, in the order of the branches the
+// manifest lists. With none given and nothing to release, it has no version
+// and no tag, and is not cut (Nothing).
 type Plan struct {
+	Choice  *Choice
 	version string
 	repo    port.Tagger
 	tags    []Tag
 }
+
+// Nothing is whether there is nothing to release: no version was given and no
+// branch has changed anything a made project holds.
+func (p *Plan) Nothing() bool { return p.version == "" }
+
+// Version is the version p releases, "" when there is nothing to release.
+func (p *Plan) Version() string { return p.version }
 
 // Plan is the release of h's version of t, the template copied from h's
 // repository, rendering its branch heads: a tag on each branch t's manifest
@@ -100,12 +113,10 @@ type Plan struct {
 // a listed branch whose local head is not origin's, an *Unsynced, every
 // one joined (errors.Join).
 func (h *Here) Plan(t *template.Template) (*Plan, error) {
-	used, err := t.Tagged(h.version)
-	if err != nil {
-		return nil, err
-	}
-	if len(used) > 0 {
-		return nil, &Used{Tags: used}
+	if h.version != "" {
+		if err := unused(t, h.version); err != nil {
+			return nil, err
+		}
 	}
 	var unsynced []error
 	p := &Plan{version: h.version, repo: h.repo}
@@ -126,12 +137,39 @@ func (h *Here) Plan(t *template.Template) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.tags = append(p.tags, Tag{Name: template.TagOf(b, h.version), Branch: b, Commit: commit})
+		p.tags = append(p.tags, Tag{Branch: b, Commit: commit})
 	}
 	if len(unsynced) > 0 {
 		return nil, errors.Join(unsynced...)
 	}
+	if p.version == "" {
+		c, err := choose(t)
+		if err != nil {
+			return nil, err
+		}
+		if c == nil {
+			p.tags = nil
+			return p, nil
+		}
+		if err := unused(t, c.Version); err != nil {
+			return nil, err
+		}
+		p.Choice, p.version = c, c.Version
+	}
+	for i := range p.tags {
+		p.tags[i].Name = template.TagOf(p.tags[i].Branch, p.version)
+	}
 	return p, nil
+}
+
+// unused is a *Used when a branch t's manifest lists carries a tag of
+// version already.
+func unused(t *template.Template, version string) error {
+	used, err := t.Tagged(version)
+	if err == nil && len(used) > 0 {
+		return &Used{Tags: used}
+	}
+	return err
 }
 
 // how is how a branch's local head, local, differs from origin's, origin.

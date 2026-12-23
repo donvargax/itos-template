@@ -2,12 +2,14 @@ package template
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
 	"golang.org/x/mod/semver"
 
 	"github.com/donvargax/itos-template/internal/manifest"
+	"github.com/donvargax/itos-template/internal/template/port"
 )
 
 // A template release (decision 36) is one version tagged <branch>/<version>
@@ -114,9 +116,20 @@ func (t *Template) UseRelease(version string) error {
 // root branch's tags name whose release is complete. It is false, t
 // rendering its branch heads, when there is none.
 func (t *Template) UseNewest() (bool, error) {
+	r, err := t.Newest()
+	if err != nil || r == nil {
+		return false, err
+	}
+	t.use(r)
+	return true, nil
+}
+
+// Newest is t's newest release, the one UseNewest has t render, or nil when
+// it has none.
+func (t *Template) Newest() (*Release, error) {
 	tags, err := t.tags()
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	for _, v := range slices.Backward(t.versions(tags)) {
 		if semver.Prerelease(v) != "" {
@@ -127,13 +140,35 @@ func (t *Template) UseNewest() (bool, error) {
 		if errors.As(err, &incomplete) {
 			continue
 		}
-		if err != nil {
-			return false, err
-		}
-		t.use(r)
-		return true, nil
+		return r, err
 	}
-	return false, nil
+	return nil, nil
+}
+
+// Changes are the commits of the branch b since last that change what a made
+// project holds, newest first: those changing a path t's manifest does not
+// keep to the template (IsTemplateOnly). Since last is since its tag of b,
+// or, for a branch last did not tag, since every commit last tagged; with a
+// nil last, the branch's whole history.
+func (t *Template) Changes(b string, last *Release) ([]port.Commit, error) {
+	head, err := t.Head(b)
+	if err != nil {
+		return nil, err
+	}
+	var without []string
+	if last != nil {
+		if tagged, ok := last.Commits[b]; ok {
+			without = []string{tagged}
+		} else {
+			without = slices.Sorted(maps.Values(last.Commits))
+		}
+	}
+	commits, err := t.repo.History(head, without)
+	if err != nil {
+		return nil, err
+	}
+	carried := func(p string) bool { return !t.Manifest.IsTemplateOnly(p) }
+	return slices.DeleteFunc(commits, func(c port.Commit) bool { return !slices.ContainsFunc(c.Paths, carried) }), nil
 }
 
 func (t *Template) use(r *Release) {

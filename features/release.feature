@@ -225,7 +225,7 @@ Feature: release tags every branch of a template with one version once check pas
   # Ignore changes confined to template_only before comparing bumps.
   # A breaking change before v1 bumps the minor. Only an explicit version
   # can promote a v0 template to v1. The explicit cases above still stand.
-  @ID-RELEASE-18 @slice-24 @wip
+  @ID-RELEASE-18 @slice-24
   Scenario: a feature on one branch wins over a fix and a template-only breaking change
     Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
     And in "tpl" a published commit "ci!: replace the template workflow" changes ".github/workflows/template.yml" on "main"
@@ -236,7 +236,7 @@ Feature: release tags every branch of a template with one version once check pas
     And its standard output explains why "go/cli" calls for a "minor" bump to "v1.3.0"
     And in "tpl" every branch the template lists carries the annotated tag "<branch>/v1.3.0" at its head, its message naming "v1.3.0"
 
-  @ID-RELEASE-19 @slice-24 @wip
+  @ID-RELEASE-19 @slice-24
   Scenario Outline: a change carried into a project earns at least a patch
     Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
     And in "tpl" a published commit "<message>" changes "<path>" on "main"
@@ -250,7 +250,7 @@ Feature: release tags every branch of a template with one version once check pas
       | ci: run the build        | .github/workflows/ci.yml  |
       | fix: correct the example | example.txt               |
 
-  @ID-RELEASE-20 @slice-24 @wip
+  @ID-RELEASE-20 @slice-24
   Scenario Outline: a breaking change bumps the minor before v1 and the major from v1 on
     Given itos-template ran in the folder "tpl" with "release <last> --answer name=blue-fox --defaults"
     And in "tpl" a published commit "feat!: change the layout" changes "layout.txt" on "stack/go"
@@ -263,7 +263,7 @@ Feature: release tags every branch of a template with one version once check pas
       | v0.2.3 | v0.3.0 |
       | v1.2.3 | v2.0.0 |
 
-  @ID-RELEASE-21 @slice-24 @wip
+  @ID-RELEASE-21 @slice-24
   Scenario: a feature confined to template_only makes no release
     Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
     And in "tpl" a published commit "feat: build the template" changes ".github/workflows/template.yml" on "main"
@@ -272,7 +272,7 @@ Feature: release tags every branch of a template with one version once check pas
     And its standard output says "nothing to release"
     And the tags in "tpl" are unchanged
 
-  @ID-RELEASE-22 @slice-24 @wip
+  @ID-RELEASE-22 @slice-24
   Scenario: running release again at the same heads makes no further tags
     Given itos-template ran in the folder "tpl" with "release v1.2.3 --answer name=blue-fox --defaults"
     When itos-template runs in the folder "tpl" with "release --answer name=blue-fox --defaults --json"
@@ -280,7 +280,7 @@ Feature: release tags every branch of a template with one version once check pas
     And its release JSON is ok with no version, tags or push
     And the tags in "tpl" are unchanged
 
-  @ID-RELEASE-23 @slice-24 @wip
+  @ID-RELEASE-23 @slice-24
   Scenario: the first release counts a feature on a branch held only at origin
     Given in "tpl" a published commit "feat: add a guide" changes "guide.md" on "go/cli"
     And a clone "ci" of the template, only its default branch local

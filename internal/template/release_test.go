@@ -328,3 +328,10 @@ func TestTaggedAreTheListedBranchesTagsOfAVersionWhereverTheyPoint(t *testing.T)
 		t.Errorf("Tagged with tags that cannot be read = %q, %v", got, err)
 	}
 }
+
+func TestChangesOfABranchThatIsNoneIsRefused(t *testing.T) {
+	var none *NoBranch
+	if commits, err := open(t, acme()).Changes("nosuch", nil); !errors.As(err, &none) || none.Branch != "nosuch" {
+		t.Errorf("Changes of no branch = %+v, %v", commits, err)
+	}
+}

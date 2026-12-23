@@ -523,6 +523,14 @@ deleted since, is a tag the release lacks.
   and neither becomes the release `new` renders by default. Nothing is pushed: `release` prints the
   one command that publishes the tags, `git push --atomic origin` and each tag, for the person to
   run; a tag git refuses midway takes back the tags made before it.
+- `itos-template release`, with no version, works one out for all the branches, so a workflow can
+  release after its checks pass. Each branch's commits are counted since its tag of the newest stable
+  complete release, or its whole history with none, from `v0.0.0`. A `feat` bumps the minor; a
+  breaking change (`!`, or a `BREAKING CHANGE:` footer) the major, or before v1 the minor; any other
+  commit that changes a file a render carries, the patch. A commit changing only `template_only`
+  paths and the manifest calls for nothing. The largest bump wins. It names the branch and commit
+  that decided, and with nothing to release says so, exits 0, and runs no check. It needs the whole
+  history and the tags (`fetch-depth: 0` with actions/checkout). Nothing is pushed, as above.
 
 ## The record a made project keeps
 

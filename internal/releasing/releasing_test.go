@@ -113,7 +113,7 @@ func cut(t *testing.T, tpl *template.Template, r *porttest.Tagger, version strin
 }
 
 func TestOpenJudgesTheVersionBeforeTheRepository(t *testing.T) {
-	for _, v := range []string{"1.0.0", "v1.0", "v1", "latest", "v1.0.0+build", "v01.0.0", ""} {
+	for _, v := range []string{"1.0.0", "v1.0", "v1", "latest", "v1.0.0+build", "v01.0.0"} {
 		var bad *BadVersion
 		if _, err := Open(&porttest.Tagger{}, v); !errors.As(err, &bad) || bad.Version != v {
 			t.Errorf("Open(%q) = %v, not a *BadVersion", v, err)

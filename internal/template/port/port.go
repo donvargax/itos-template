@@ -46,6 +46,17 @@ type Repository interface {
 	// IsAncestor is whether commit is of or one of of's ancestors: on the
 	// history of the commit of, a branch's head.
 	IsAncestor(commit, of string) (bool, error)
+	// History is the commits on head's history, newest first, but those on
+	// the history of any commit of without.
+	History(head string, without []string) ([]Commit, error)
+}
+
+// Commit is a commit of a repository: its message, and the paths it changes
+// from its parent, with /, a rename both the path it had and the one it
+// takes. A merge's are those it holds as none of its parents does.
+type Commit struct {
+	Message string
+	Paths   []string
 }
 
 // Tag is a tag of a repository: its name, without refs/tags/, so with the
