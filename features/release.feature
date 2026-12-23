@@ -290,7 +290,7 @@ Feature: release tags every branch of a template with one version once check pas
 
   # bug-12: with the version optional, release "$VERSION" with VERSION empty
   # chose one and tagged it. Only an argument left out chooses a version.
-  @ID-RELEASE-24 @bug-12 @wip
+  @ID-RELEASE-24 @bug-12
   Scenario: a version argument that is empty is a usage error, never a version to choose
     When itos-template releases in the folder "tpl" an empty version with "--answer name=blue-fox --defaults"
     Then it exits with code 2

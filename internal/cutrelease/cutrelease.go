@@ -40,7 +40,7 @@ import (
 // and its flags, check's. The version has no environment variable: it is a
 // choice about one run (docs/CLI.md, rule 34).
 type CLI struct {
-	Version  string   `arg:"" optional:"" help:"The version to release: vX.Y.Z, with an optional pre-release (v1.3.0-rc.1). Left out, it is worked out from each branch's commits." placeholder:"VERSION"`
+	Version  *string  `arg:"" optional:"" help:"The version to release: vX.Y.Z, with an optional pre-release (v1.3.0-rc.1). Left out, it is worked out from each branch's commits." placeholder:"VERSION"`
 	Answer   []string `help:"An answer to one of the template's questions, as name=answer; once for each. release never asks: every answer is given, or taken with --defaults." placeholder:"NAME=ANSWER" sep:"none"`
 	Defaults bool     `help:"Take a missing answer's default." negatable:"" env:"ITOS_TEMPLATE_DEFAULTS"`
 	JSON     bool     `name:"json" help:"Print the result as one JSON object on stdout." negatable:"" env:"ITOS_TEMPLATE_JSON"`
@@ -80,7 +80,10 @@ func (c *CLI) Run(ui *cli.UI) int {
 	worst, passed, all := 0, 0, 0
 	report := []combination{}
 	var werr error
-	version := c.Version
+	version := ""
+	if c.Version != nil {
+		version = *c.Version
+	}
 	planned := func(p *releasing.Plan) {
 		version = p.Version()
 		if c.JSON {
@@ -203,11 +206,11 @@ func combinationOf(r template.Result) combination {
 // ── Application ──
 
 // Command is release's command: cut the release Version of the template
-// the working folder's repository holds, "" for the one its commits call for,
+// the working folder's repository holds, nil for the one its commits call for,
 // checked with Answers, Defaults
 // taking a missing answer's default.
 type Command struct {
-	Version  string
+	Version  *string
 	Answers  answer.Given
 	Defaults bool
 }

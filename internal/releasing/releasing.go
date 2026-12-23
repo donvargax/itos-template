@@ -49,14 +49,17 @@ type Here struct {
 	repo    port.Tagger
 }
 
-// Open judges version, "" being none given, refusing one that is not vX.Y.Z with an optional
+// Open judges version, nil being none given, refusing one that is not vX.Y.Z with an optional
 // pre-release (*BadVersion), then looks at the repository r was opened in,
 // refusing a folder in no repository (*NotRepository), a repository with no
 // origin (*NoOrigin) and one whose origin names no default branch
 // (*NoDefaultBranch), before anything of it is read.
-func Open(r port.Tagger, version string) (*Here, error) {
-	if version != "" && !template.Cuttable(version) {
-		return nil, &BadVersion{Version: version}
+func Open(r port.Tagger, version *string) (*Here, error) {
+	chosen := ""
+	if version != nil {
+		if chosen = *version; !template.Cuttable(chosen) {
+			return nil, &BadVersion{Version: chosen}
+		}
 	}
 	top, err := r.Top()
 	var none *port.NoRepository
@@ -77,7 +80,7 @@ func Open(r port.Tagger, version string) (*Here, error) {
 	if !ok {
 		return nil, &NoDefaultBranch{}
 	}
-	return &Here{Top: top, Root: root, version: version, repo: r}, nil
+	return &Here{Top: top, Root: root, version: chosen, repo: r}, nil
 }
 
 // Tag is a tag of a release: its name, the branch it is on and the commit

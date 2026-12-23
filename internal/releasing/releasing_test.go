@@ -76,7 +76,11 @@ func opened(t *testing.T, repo *porttest.Repository) *template.Template {
 
 func here(t *testing.T, r port.Tagger, version string) *Here {
 	t.Helper()
-	h, err := Open(r, version)
+	var given *string // "" here is no version given
+	if version != "" {
+		given = &version
+	}
+	h, err := Open(r, given)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,14 +117,14 @@ func cut(t *testing.T, tpl *template.Template, r *porttest.Tagger, version strin
 }
 
 func TestOpenJudgesTheVersionBeforeTheRepository(t *testing.T) {
-	for _, v := range []string{"1.0.0", "v1.0", "v1", "latest", "v1.0.0+build", "v01.0.0"} {
+	for _, v := range []string{"1.0.0", "v1.0", "v1", "latest", "v1.0.0+build", "v01.0.0", ""} {
 		var bad *BadVersion
-		if _, err := Open(&porttest.Tagger{}, v); !errors.As(err, &bad) || bad.Version != v {
+		if _, err := Open(&porttest.Tagger{}, &v); !errors.As(err, &bad) || bad.Version != v {
 			t.Errorf("Open(%q) = %v, not a *BadVersion", v, err)
 		}
 	}
 	for _, v := range []string{"v1.0.0", "v0.0.1", "v1.3.0-rc.1", "v2.0.0-alpha"} {
-		if h, err := Open(published(), v); err != nil || h.Top != "/home/you/acme" || h.Root != "main" {
+		if h, err := Open(published(), &v); err != nil || h.Top != "/home/you/acme" || h.Root != "main" {
 			t.Errorf("Open(%q) = %+v, %v", v, h, err)
 		}
 	}
@@ -128,18 +132,18 @@ func TestOpenJudgesTheVersionBeforeTheRepository(t *testing.T) {
 
 func TestOpenRefusesNoRepositoryAndNoOrigin(t *testing.T) {
 	var none *NotRepository
-	if _, err := Open(&porttest.Tagger{Remote: true}, "v1.0.0"); !errors.As(err, &none) || none.Why != "not a git repository" {
+	if _, err := Open(&porttest.Tagger{Remote: true}, new("v1.0.0")); !errors.As(err, &none) || none.Why != "not a git repository" {
 		t.Errorf("a folder in no repository gives %v", err)
 	}
 	var noOrigin *NoOrigin
-	if _, err := Open(&porttest.Tagger{Folder: "/home/you/acme"}, "v1.0.0"); !errors.As(err, &noOrigin) {
+	if _, err := Open(&porttest.Tagger{Folder: "/home/you/acme"}, new("v1.0.0")); !errors.As(err, &noOrigin) {
 		t.Errorf("a repository with no origin gives %v", err)
 	}
 	broken := errors.New("git broke")
 	for _, method := range []string{"Top", "HasOrigin"} {
 		r := published()
 		r.Fails = map[string]error{method: broken}
-		if h, err := Open(r, "v1.0.0"); h != nil || !errors.Is(err, broken) {
+		if h, err := Open(r, new("v1.0.0")); h != nil || !errors.Is(err, broken) {
 			t.Errorf("%s failing gives %+v, %v", method, h, err)
 		}
 	}
@@ -150,12 +154,12 @@ func TestOpenRefusesNoRepositoryAndNoOrigin(t *testing.T) {
 func TestOpenTakesTheRootFromOrigin(t *testing.T) {
 	r := published()
 	r.Default = "trunk"
-	if h, err := Open(r, "v1.0.0"); err != nil || h.Root != "trunk" {
+	if h, err := Open(r, new("v1.0.0")); err != nil || h.Root != "trunk" {
 		t.Errorf("an origin whose HEAD names trunk gives %+v, %v", h, err)
 	}
 	r.Default = ""
 	var none *NoDefaultBranch
-	if h, err := Open(r, "v1.0.0"); h != nil || !errors.As(err, &none) {
+	if h, err := Open(r, new("v1.0.0")); h != nil || !errors.As(err, &none) {
 		t.Errorf("an origin naming no default branch gives %+v, %v", h, err)
 	}
 }
