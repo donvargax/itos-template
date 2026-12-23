@@ -287,3 +287,12 @@ Feature: release tags every branch of a template with one version once check pas
     When itos-template runs in the folder "ci" with "release --answer name=blue-fox --defaults"
     Then it exits with code 0
     And in "ci" the tag "go/cli/v0.1.0" is annotated and names the commit of origin's "go/cli"
+
+  # bug-12: with the version optional, release "$VERSION" with VERSION empty
+  # chose one and tagged it. Only an argument left out chooses a version.
+  @ID-RELEASE-24 @bug-12 @wip
+  Scenario: a version argument that is empty is a usage error, never a version to choose
+    When itos-template releases in the folder "tpl" an empty version with "--answer name=blue-fox --defaults"
+    Then it exits with code 2
+    And its error output says "is not one a release is cut as"
+    And "tpl" has no tag ending ""

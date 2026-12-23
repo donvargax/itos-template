@@ -40,6 +40,7 @@ func (w *world) releaseCutSteps(sc *godog.ScenarioContext) {
 	sc.Step(`^the tags of "([^"]*)" pushed to its origin$`, w.pushTags)
 	sc.Step(`^in "([^"]*)" a published commit "([^"]*)" changes "([^"]*)" on "([^"]*)"$`, w.publishedCommit)
 	sc.Step(`^its standard output explains why "([^"]*)" calls for a "([^"]*)" bump to "([^"]*)"$`, w.explainsBump)
+	sc.Step(`^itos-template releases in the folder "([^"]*)" an empty version with "([^"]*)"$`, w.releaseEmptyVersion)
 	sc.Step(`^the tags in "([^"]*)" are unchanged$`, w.tagsUnchanged)
 	sc.Step(`^its release JSON is ok with no version, tags or push$`, w.releaseJSONNothing)
 
@@ -266,6 +267,12 @@ func (w *world) ranInFolder(dir, args string) error {
 	objects, err := w.tagObjects(w.path(dir))
 	w.tagsAfterGiven = objects
 	return err
+}
+
+// releaseEmptyVersion runs release in the folder dir with a version argument
+// that is there and empty, as "$VERSION" passes an unset variable, then args.
+func (w *world) releaseEmptyVersion(dir, args string) error {
+	return w.run(w.path(dir), w.bin, append([]string{"release", ""}, strings.Fields(args)...)...)
 }
 
 // tagObjects is each tag of the repository repo and the object it names, so
