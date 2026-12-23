@@ -1800,3 +1800,13 @@ items:
       update stages what a generated command wrote with git add; git refuses a path .gitignore
       ignores, so update exits 70. Seen in slice-23 (Project.Stage in internal/git/project.go).
       Decide whether update skips ignored paths or says so as a refusal.
+  - id: slice-24
+    title: release picks one version across the template's branches when none is given
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: [slice-14]
+    kind: slice
+    why: >
+      Issue #24. A workflow can release a template after its checks pass without a person comparing
+      the changes on every branch. A project can update only to a version all the branches carry.
