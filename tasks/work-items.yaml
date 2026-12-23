@@ -1823,9 +1823,6 @@ items:
     title: release with an empty version argument chooses one instead of refusing it
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: bug
-    why: >
-      A workflow running release "$VERSION" with VERSION empty tagged a release, where it was a
-      usage error before. Only an omitted argument chooses a version.
