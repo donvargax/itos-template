@@ -13,8 +13,8 @@
 	// import paths moved with its major. Pinned by tag: the renovate-config manager moves the pin,
 	// so a new release of the presets arrives as an update of its own.
 	extends: [
-		"github>donvargax/renovate-config#v1.3.0",
-		"github>donvargax/renovate-config:go#v1.3.0",
+		"github>donvargax/renovate-config#v1.3.1",
+		"github>donvargax/renovate-config:go#v1.3.1",
 	],
 
 	// gomod covers go.mod: the require blocks, the toolchain line and the tool block's govulncheck;
